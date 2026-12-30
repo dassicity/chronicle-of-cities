@@ -28,7 +28,7 @@
 
   gtag('consent', 'default', { analytics_storage: granted ? 'granted' : 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
   gtag('js', new Date());
-  const city = new URLSearchParams(location.search).get('city');
+  const city = window.CITY_ID;
   gtag('config', GA_ID, city ? { city } : {});          // page views, sources, countries and time on page come from this
   const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GA_ID);
   document.head.appendChild(s);

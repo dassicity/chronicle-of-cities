@@ -537,7 +537,7 @@ async function loadPhoto(title) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const srcList = src => (src || []).map(([l, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a></li>`).join('');
 // analytics (js/analytics.js): an event counts as read once its card has stayed up for three seconds
-const cityId = new URLSearchParams(location.search).get('city');
+const cityId = window.CITY_ID;
 const tr = (name, params) => { if (window.track) window.track(name, Object.assign({ city: cityId }, params)); };
 function showCard() {
   const e = EVENTS[cur]; if (!e) return;
@@ -730,7 +730,7 @@ function buildLegend() {
 }
 
 /* ---------- boot ---------- */
-document.title = CITY.title;
+if (!window.CITY_ID) document.title = CITY.title;   // city pages carry their own search title
 document.querySelector('#plaque .city').textContent = CITY.name;
 document.querySelector('#plaque .sub').textContent = CITY.sub || 'Chronicle of a City';
 $('#map').setAttribute('aria-label', 'Historical map of ' + CITY.name);

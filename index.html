@@ -3,8 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chronicle of Cities</title>
-<link rel="stylesheet" href="css/home.css?v=17">
+<title>Chronicle of Cities: interactive history maps and timelines of cities</title>
+<meta name="description" content="Watch a city grow, one year at a time. Interactive history atlases of Bengaluru, Kolkata and Mumbai: a real map with a timeline of rulers, wars, railways, metro lines and neighbourhoods, from the earliest record to 2026.">
+<link rel="canonical" href="https://chronicleofcities.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Chronicle of Cities">
+<meta property="og:title" content="Chronicle of Cities: watch a city grow, one year at a time">
+<meta property="og:description" content="Interactive history atlases: a real map of a city with a timeline under it.">
+<meta property="og:url" content="https://chronicleofcities.com/">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="css/home.css?v=18">
 </head>
 <body>
 <div class="page">
@@ -47,10 +55,10 @@
   <footer>Map geometry © OpenStreetMap contributors (ODbL). Photos load from Wikipedia and Wikimedia Commons and link to their source. Building marks in the atlases are a growth model, not surveyed buildings.</footer>
 </div>
 
-<script src="cities/index.js?v=17"></script>
+<script src="cities/index.js?v=18"></script>
 <script>
 (() => {
-  const V = '?v=17';
+  const V = '?v=18';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const all = window.CITIES.filter(c => c.stats && c.stats.events).sort((a, b) => a.name.localeCompare(b.name));
@@ -83,7 +91,7 @@
     const cut = !text && !expanded && narrow.matches && found.length > SHORT + 1;
     shown = cut ? found.slice(0, SHORT) : found;
     list.innerHTML = shown.map(c => `
-      <li><a class="row" href="atlas.html?city=${esc(c.id)}" data-id="${esc(c.id)}">
+      <li><a class="row" href="${esc(c.id)}/" data-id="${esc(c.id)}">
         <canvas class="mini" data-city="${esc(c.id)}" aria-hidden="true"></canvas>
         <span class="rn">${esc(c.name)}${c.aka && c.aka.length ? `<small>formerly ${esc(c.aka[0])}</small>` : ''}</span>
         <span class="rw">${esc(c.region)}</span>
@@ -94,7 +102,7 @@
     for (const cv of list.querySelectorAll('canvas')) seen.observe(cv);
     more.hidden = !cut; more.textContent = `Show all ${found.length} cities`;
     none.hidden = found.length > 0;
-    if (!found.length) none.innerHTML = `<b>No atlas for “${esc(text)}” yet.</b>So far the series covers ${all.map(c => `<a href="atlas.html?city=${esc(c.id)}">${esc(c.name)}</a>`).join(', ')}. <button type="button" id="clear">Clear the search</button>`;
+    if (!found.length) none.innerHTML = `<b>No atlas for “${esc(text)}” yet.</b>So far the series covers ${all.map(c => `<a href="${esc(c.id)}/" data-id="${esc(c.id)}">${esc(c.name)}</a>`).join(', ')}. <button type="button" id="clear">Clear the search</button>`;
     count.textContent = text
       ? (found.length ? `${found.length} of ${all.length} ${all.length === 1 ? 'atlas' : 'atlases'} match “${text}”. Press Enter to open ${found[0].name}.` : '')
       : `${all.length} ${all.length === 1 ? 'atlas' : 'atlases'}, A to Z. More cities are being surveyed.`;
@@ -107,7 +115,7 @@
     if (c === current) return;
     current = c;
     preview.innerHTML = !c ? '' : `
-    <a class="city" href="atlas.html?city=${esc(c.id)}" aria-label="Open the ${esc(c.name)} atlas">
+    <a class="city" href="${esc(c.id)}/" data-id="${esc(c.id)}" aria-label="Open the ${esc(c.name)} atlas">
       <div class="sheet"><canvas data-city="${esc(c.id)}"></canvas><span class="no">Atlas No. ${c.no}</span><span class="yr">2026</span></div>
       <div class="plate">
         <div><div class="name">${esc(c.name)}</div><div class="where">${esc(c.region)}</div></div>
@@ -130,12 +138,12 @@
     if (term.length > 1) st = setTimeout(() => tr('search', { search_term: term.toLowerCase(), results: shown.length }), 1500);
   });
   document.addEventListener('click', e => {
-    const a = e.target.closest && e.target.closest('a[href^="atlas.html"]'); if (!a) return;
-    tr('select_city', { city: new URL(a.href).searchParams.get('city'), via: a.classList.contains('row') ? 'list' : a.classList.contains('city') ? 'preview' : 'link', search_term: q.value.trim().toLowerCase() });
+    const a = e.target.closest && e.target.closest('a[data-id]'); if (!a) return;
+    tr('select_city', { city: a.dataset.id, via: a.classList.contains('row') ? 'list' : a.classList.contains('city') ? 'preview' : 'link', search_term: q.value.trim().toLowerCase() });
   });
   q.addEventListener('keydown', e => {
     if (e.key === 'Enter' && shown[0]) tr('select_city', { city: (current || shown[0]).id, via: 'enter', search_term: q.value.trim().toLowerCase() });
-    if (e.key === 'Enter' && shown[0]) location.href = 'atlas.html?city=' + encodeURIComponent((current || shown[0]).id);
+    if (e.key === 'Enter' && shown[0]) location.href = (current || shown[0]).id + '/';
     if (e.key === 'ArrowDown') { const a = list.querySelector('.row'); if (a) { e.preventDefault(); a.focus(); } }
     if (e.key === 'Escape' && q.value) { q.value = ''; render(); }
   });
@@ -186,6 +194,6 @@
   render();
 })();
 </script>
-<script src="js/analytics.js?v=17"></script>
+<script src="js/analytics.js?v=18"></script>
 </body>
 </html>
