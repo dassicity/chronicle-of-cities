@@ -257,3 +257,8 @@ dialog h2 { font: 22px var(--serif); color: var(--gold); margin: 0 0 8px; letter
   #cardText { font-size: 13.5px; line-height: 1.4; }
   #cardPhoto { max-height: 90px; }
 }
+
+/* credit in the About box */
+#about .by { text-align: center; margin: 18px 0 14px; font-size: 16px; }
+#about .by a { font-style: italic; }
+.heart { color: #d8452b; }
