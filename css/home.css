@@ -110,6 +110,7 @@ h1 em { font-style: italic; color: var(--gold); }
 .city:hover .go::after { transform: translateX(4px); }
 
 footer { border-top: 1px solid rgba(217,180,90,.25); padding-top: 14px; font: 12px/1.6 var(--body); color: #8c7d5d; max-width: 70em; }
+.by { margin: 0 0 6px; font: 15px var(--display); color: var(--ink-dim); }
 
 @media (max-width: 860px) {
   .hero, .browse, .how { grid-template-columns: 1fr; }
