@@ -25,5 +25,11 @@ window.CITIES = [
     line: 'City after city on the same plain: Lal Kot, Siri, Tughlaqabad, Firozabad, Shahjahanabad, then an imperial capital and a metropolis of thirty million.',
     files: ['geo', 'city', 'eras', 'places', 'events-1', 'events-1b', 'events-2', 'events-3', 'events-3b', 'events-4'],
     stats: { events: 457, eras: 23, places: 131 }
+  },
+  {
+    id: 'newyork', no: 5, name: 'New York', aka: ['New Amsterdam', 'New York City', 'NYC', 'Manhattan', 'Brooklyn'], region: 'New York, USA', span: 'c. 250 – 2026',
+    line: 'A Dutch trading post at the tip of a Lenape island becomes a British garrison, a canal port, five boroughs joined by bridges and subways, and a skyline rebuilt again and again.',
+    files: ['geo', 'city', 'eras', 'places', 'events-1', 'events-2', 'events-3', 'events-3b', 'events-4'],
+    stats: { events: 488, eras: 21, places: 142 }
   }
 ];

@@ -87,6 +87,8 @@ for (const m of GEO.metro) {
     if (typeof rule.open === 'function') splitBy(l, rule.open).forEach(o => add(o.l, o.v)); else add(l, rule.open);
   }
 }
+// `from` is when work on the line began: later stages show as under construction only for the five years before they opened
+for (const s of metroSegs) if (s.open < 9000 && s.open > Math.min(...metroSegs.filter(o => o.line === s.line && o.n === s.n).map(o => o.open))) s.from = Math.max(s.from, s.open - 5);
 
 /* features drawn from written descriptions (schematic) */
 function oval(c, rx, ry, rot = 0, n = 40) { // c=[lat,lon], radii in km -> flat lon,lat
@@ -98,6 +100,36 @@ function oval(c, rx, ry, rot = 0, n = 40) { // c=[lat,lon], radii in km -> flat 
   return o;
 }
 const WALLS = (window.WALLS || []).map(w => Object.assign({}, w, { p: w.oval ? oval(...w.oval) : w.pts.flatMap(ll) }));
+// the coastline data stops at the edge of the surveyed box (bbox plus a margin): carry land that reaches the edge on outward,
+// so that a mainland does not end in open sea
+if (GEO.land) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const r of GEO.land) for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); }
+  // water polygons that make up the sea or a tidal river need no outline of their own: the coast is already drawn
+  const inLand = (x, y) => GEO.land.some(f => { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if ((f[i + 1] > y) !== (f[j + 1] > y) && x < (f[j] - f[i]) * (y - f[i + 1]) / (f[j + 1] - f[i + 1]) + f[i]) c = !c; return c; });
+  for (const w of GEO.water) if (w.a > .02) { let k = 0, t = 0; const st = 2 * Math.max(1, Math.floor(w.p.length / 80)); for (let i = 0; i < w.p.length; i += st) { t++; if (inLand(w.p[i], w.p[i + 1])) k++; } w.sea = k < t * .8; }
+  // CITY.edgeFill = km: bays narrower than this on the east edge are closed beyond the box instead of running on as long inlets
+  GEO.caps = [];
+  if (CITY.edgeFill) {
+    const ys = []; for (const r of GEO.land) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i] > x1 - 2e-4 && r[j] > x1 - 2e-4) ys.push([Math.min(r[i + 1], r[j + 1]), Math.max(r[i + 1], r[j + 1])]);
+    ys.sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < ys.length; i++) { const lo = ys[i - 1][1], hi = ys[i][0]; if (hi > lo && (hi - lo) * KY < CITY.edgeFill) GEO.caps.push([x1 + .0015, lo - .002, x1 + 4, lo - .002, x1 + 4, hi + .002, x1 + .0015, hi + .002]); }
+  }
+  const far = 4, e = 2e-4, side = v => Math.max(BBOX[0] - v[0], v[0] - BBOX[2], BBOX[1] - v[1], v[1] - BBOX[3]) > .02;
+  const out = (x, y) => [x < x0 + e ? x - far : x > x1 - e ? x + far : x, y < y0 + e ? y - far : y > y1 - e ? y + far : y];
+  GEO.land = GEO.land.map(r => {
+    const n = r.length / 2, o = [];
+    for (let i = 0; i < n; i++) {
+      const x = r[2 * i], y = r[2 * i + 1], [ax, ay] = out(x, y);
+      if ((ax === x && ay === y) || !side([x, y])) { o.push(x, y); continue; }
+      const on = j => { const k = (j + n) % n, q = out(r[2 * k], r[2 * k + 1]); return q[0] !== r[2 * k] || q[1] !== r[2 * k + 1]; };
+      if (!on(i - 1)) o.push(x, y);
+      o.push(ax, ay);
+      if (!on(i + 1)) o.push(x, y);
+    }
+    return o;
+  });
+}
 const LOST = (window.LOST_LAKES || []).map(l => Object.assign({}, l, { p: l.pts ? l.pts.flatMap(ll) : oval(l.c, l.r[0], l.r[1], l.rot || 0, 24) }));
 const waterFrom = w => (window.WATER_FROM || []).reduce((y, [re, yr]) => re.test(w.n) ? yr : y, -1e9);
 GEO.water.forEach(w => { w.from = waterFrom(w); });
@@ -235,6 +267,7 @@ function renderBase() {
     c.fillStyle = P.water; c.fillRect(0, 0, W, H);
     c.beginPath(); for (const r of GEO.land) trace(c, r, true);
     c.fillStyle = g; c.fill(); c.strokeStyle = rgba(P.shore, .7); c.lineWidth = 1; c.stroke();
+    for (const r of GEO.caps) { c.beginPath(); trace(c, r, true); c.fill(); }
   } else { c.fillStyle = g; c.fillRect(0, 0, W, H); }
   // forest, parks, military, airfields
   for (const f of GEO.green) {
@@ -249,7 +282,7 @@ function renderBase() {
   for (const w of GEO.water) {
     if (w.from > Y || !visible(w.p)) continue;
     if (w.a < .12 && z < 14) continue;
-    c.beginPath(); trace(c, w.p, true); c.fillStyle = P.water; c.fill(); c.strokeStyle = rgba(P.shore, .7); c.stroke();
+    c.beginPath(); trace(c, w.p, true); c.fillStyle = P.water; c.fill(); if (!w.sea) { c.strokeStyle = rgba(P.shore, .7); c.stroke(); }
   }
   for (const k of GEO.canals || []) {                       // canals and small rivers, as lines
     if (k.from > Y) continue;

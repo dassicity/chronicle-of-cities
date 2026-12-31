@@ -1,6 +1,6 @@
 # City atlas playbook
 
-How to add a city to Chronicle of Cities. Bengaluru, Kolkata, Mumbai and Delhi were built this way.
+How to add a city to Chronicle of Cities. Bengaluru, Kolkata, Mumbai, Delhi and New York were built this way.
 Hand this file to Claude with the line at the bottom ("The prompt") and a city name.
 
 ## What an atlas is
@@ -81,6 +81,9 @@ tools/fetch.sh coast '[out:json][timeout:200];way["natural"="coastline"](S-0.1,W
 
 With `raw/coast.json` present the output gets `GEO.land`: the engine draws sea everywhere and the land on top, and
 keeps building marks off the water. Add `"monorail"` to the rail query if the city has one.
+
+Land that reaches the edge of the data is carried on outward by the engine; set `edgeFill: km` in `city.js` to close narrow bays
+on the east edge that would otherwise run on as long inlets.
 
 Use `--rivers` for a river or estuary city. Read what `process.py` prints: the road names, rail names, metro
 names and lake names are what the dating rules and the diagrams refer to.
@@ -187,6 +190,9 @@ single source, and what is a diagram rather than a survey.
   and transport line. Follow their citations for anything surprising.
 - For the current and previous year use news search; do not trust memory for openings, elections or disasters.
 - A site's coordinates come from its Wikipedia article or OpenStreetMap, not from memory. Check them against the bbox.
+- Do not cite a page you could not open, and do not rest a figure on a search snippet.
+- The card shows the lead image of the `wiki` article: check that it fits the event and period, else add `nophoto: 1`.
+- After drawing filled land (`LOST_LAKES`), test that events and places do not sit in water in their own year.
 - Where sources disagree, give the date most sources use and name the other in the text.
 - Deaths, costs and counts are given as the source gives them ("officially", "about").
 - Do not write about living private individuals; public figures only in their public role.
