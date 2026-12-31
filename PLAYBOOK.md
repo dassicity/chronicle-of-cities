@@ -1,6 +1,6 @@
 # City atlas playbook
 
-How to add a city to Chronicle of Cities. Bengaluru, Kolkata and Mumbai were built this way.
+How to add a city to Chronicle of Cities. Bengaluru, Kolkata, Mumbai and Delhi were built this way.
 Hand this file to Claude with the line at the bottom ("The prompt") and a city name.
 
 ## What an atlas is

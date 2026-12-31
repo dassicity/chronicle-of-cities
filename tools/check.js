@@ -53,7 +53,12 @@ if (stats) console.log(`  stats: { events: ${E_.length}, eras: ${window.ERAS.len
     for (let i = 0; i < titles.length; i += 40) {
       const batch = titles.slice(i, i + 40);
       const u = 'https://en.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=pageprops|pageimages&titles=' + encodeURIComponent(batch.join('|'));
-      const j = await (await fetch(u, { headers: { 'User-Agent': 'atlas-link-check/1.0' } })).json();
+      let j = null;                                      // Wikipedia limits request rates: wait and retry
+      for (let n = 0; n < 6 && !j; n++) {
+        try { const r = await fetch(u, { headers: { 'User-Agent': 'atlas-link-check/1.0' } }); if (r.ok) j = await r.json(); } catch (e) {}
+        if (!j) await new Promise(r => setTimeout(r, 15000 * (n + 1)));
+      }
+      if (!j) { bad(`Wikipedia did not answer for titles ${i + 1}-${i + batch.length}: run --links again later`); continue; }
       const norm = {}; for (const n of j.query.normalized || []) norm[n.from] = n.to; for (const r of j.query.redirects || []) norm[r.from] = r.to;
       const pages = Object.values(j.query.pages);
       for (const t of batch) {

@@ -19,5 +19,11 @@ window.CITIES = [
     line: 'Seven tidal islands joined by causeways and reclamation: a Portuguese dowry becomes the Company’s port, a mill city, and a metropolis that keeps building into the sea.',
     files: ['geo', 'city', 'eras', 'places', 'events-1', 'events-2', 'events-3', 'events-3b', 'events-4'],
     stats: { events: 345, eras: 13, places: 100 }
+  },
+  {
+    id: 'delhi', no: 4, name: 'Delhi', aka: ['Shahjahanabad', 'New Delhi', 'Old Delhi', 'Dilli', 'Indraprastha'], region: 'National Capital Territory, India', span: 'c. 400 – 2026',
+    line: 'City after city on the same plain: Lal Kot, Siri, Tughlaqabad, Firozabad, Shahjahanabad, then an imperial capital and a metropolis of thirty million.',
+    files: ['geo', 'city', 'eras', 'places', 'events-1', 'events-1b', 'events-2', 'events-3', 'events-3b', 'events-4'],
+    stats: { events: 457, eras: 23, places: 131 }
   }
 ];

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chronicle of Cities: interactive history maps and timelines of cities</title>
-<meta name="description" content="Watch a city grow, one year at a time. Interactive history atlases of Bengaluru, Kolkata and Mumbai: a real map with a timeline of rulers, wars, railways, metro lines and neighbourhoods, from the earliest record to 2026.">
+<meta name="description" content="Watch a city grow, one year at a time. Interactive history atlases of Bengaluru, Delhi, Kolkata and Mumbai: a real map with a timeline of rulers, wars, railways, metro lines and neighbourhoods, from the earliest record to 2026.">
 <link rel="canonical" href="https://chronicleofcities.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Chronicle of Cities">
@@ -12,7 +12,7 @@
 <meta property="og:description" content="Interactive history atlases: a real map of a city with a timeline under it.">
 <meta property="og:url" content="https://chronicleofcities.com/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="css/home.css?v=18">
+<link rel="stylesheet" href="css/home.css?v=19">
 </head>
 <body>
 <div class="page">
@@ -55,10 +55,10 @@
   <footer>Map geometry © OpenStreetMap contributors (ODbL). Photos load from Wikipedia and Wikimedia Commons and link to their source. Building marks in the atlases are a growth model, not surveyed buildings.</footer>
 </div>
 
-<script src="cities/index.js?v=18"></script>
+<script src="cities/index.js?v=19"></script>
 <script>
 (() => {
-  const V = '?v=18';
+  const V = '?v=19';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const all = window.CITIES.filter(c => c.stats && c.stats.events).sort((a, b) => a.name.localeCompare(b.name));
@@ -194,6 +194,6 @@
   render();
 })();
 </script>
-<script src="js/analytics.js?v=18"></script>
+<script src="js/analytics.js?v=19"></script>
 </body>
 </html>

@@ -257,7 +257,7 @@ function renderBase() {
   }
   for (const w of LOST) {
     if (Y < (w.from || -1e9) || Y >= w.to) continue;
-    c.beginPath(); trace(c, w.p, true); c.fillStyle = P.water; c.fill(); if (!GEO.land) { c.strokeStyle = rgba(P.shore, .7); c.stroke(); }   // on a sea coast the shape merges with the sea
+    c.beginPath(); trace(c, w.p, true); c.fillStyle = P.water; c.fill(); if (!GEO.land && !w.pts) { c.strokeStyle = rgba(P.shore, .7); c.stroke(); }   // polygons merge with the sea or river beside them
   }
   // buildings (growth model)
   if (DOTS) {
