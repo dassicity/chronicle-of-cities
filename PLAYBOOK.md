@@ -83,7 +83,8 @@ With `raw/coast.json` present the output gets `GEO.land`: the engine draws sea e
 keeps building marks off the water. Add `"monorail"` to the rail query if the city has one.
 
 Land that reaches the edge of the data is carried on outward by the engine; set `edgeFill: km` in `city.js` to close narrow bays
-on the east edge that would otherwise run on as long inlets.
+on the east edge that would otherwise run on as long inlets. `farLand` adds a rough outline of land beyond the box.
+Events may share a date: the engine keeps them in file order, so list the events of one day in the order they happened.
 
 Use `--rivers` for a river or estuary city. Read what `process.py` prints: the road names, rail names, metro
 names and lake names are what the dating rules and the diagrams refer to.

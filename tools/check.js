@@ -17,6 +17,8 @@ E_.sort((a, b) => yr(a) - yr(b));
 let problems = 0; const bad = m => { problems++; console.log('  ✗', m); };
 const inb = p => p && p[0] >= S && p[0] <= N && p[1] >= W && p[1] <= E;
 console.log(`${C.name}: ${E_.length} junctions, ${window.ERAS.length} eras, ${window.PLACES.filter(p => !p.x).length} neighbourhoods (+${window.PLACES.filter(p => p.x).length} infill)`);
+// every event must be reachable: its year has to lie on the timeline
+for (const e of E_) if (yr(e) > C.now + .01 || yr(e) < 0) bad(`outside the timeline: ${e.disp || e.date || e.y} ${e.t}`);
 // density
 const dec = {}; E_.forEach(e => { const d = Math.floor(yr(e) / 10) * 10; dec[d] = (dec[d] || 0) + 1; });
 const nowDec = Math.floor(C.now / 10) * 10;

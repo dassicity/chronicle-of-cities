@@ -1,12 +1,15 @@
 /* New York City: map settings and dating rules. History-derived features (eras, the old wall, lost ponds and shorelines) are in eras.js. */
 window.CITY = {
   id: 'newyork', name: 'New York', sub: 'Chronicle of a City', title: 'New York — Chronicle of a City',
+  legendMetro: 'subway',
   about: 'The small building marks that spread across the map are a model of growth, not surveyed buildings: each neighbourhood fills outward from its founding date. The coast is the present coast; ponds, creeks, marshes and shores that were later filled are drawn over it as approximate shapes from old maps and descriptions. The wall of New Amsterdam, army and fleet routes, and the demolished elevated railways are schematic. Roads and railway stretches without a documented opening date appear at an estimated date.',
   center: [40.7069, -74.0113],             // Wall Street and Broadway
   kx: 84.4, ky: 110.9,                     // km per degree lon / lat at 40.71°N
   bbox: [-74.27, 40.48, -73.68, 40.93],    // W, S, E, N
   now: 2026.99,
   edgeFill: 6,                             // the Nassau bays are closed beyond the east edge of the data
+  farLand: [[[40.950, -73.760], [40.962, -73.700], [40.985, -73.655], [41.000, -73.600], [41.030, -73.530], [41.070, -73.400], [41.140, -73.220],
+            [41.240, -72.920], [41.270, -72.500], [41.320, -72.000], [45, -72], [45, -73.760]]],   // the Connecticut shore, roughly
 
   // look: the year each palette is fully in; the map blends between them
   pal: [[1700, 'parchment'], [1790, 'colonial'], [1932, 'colonial'], [1950, 'midcent'], [1985, 'midcent'], [1995, 'modern']],

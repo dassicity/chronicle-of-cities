@@ -1,6 +1,8 @@
 /* Bengaluru: map settings and dating rules. History-derived features (eras, walls, lost lakes) are in eras.js. */
 window.CITY = {
   id: 'bengaluru', name: 'Bengaluru', sub: 'Chronicle of a City', title: 'Bengaluru — Chronicle of a City, 890–2026',
+  legendWater: 'lakes and tanks',
+  waterNote: 'Today’s surviving tanks are drawn in every period; most were built between the 16th and 19th centuries. Tanks that were later drained and built over are drawn until the year they were lost.',
   about: 'The small building marks that spread across the map are a model of growth, not surveyed buildings: each neighbourhood fills outward from its founding date. Army routes, the old fort and pete walls, the Cantonment outline and pre-2007 extents are drawn schematically from written descriptions. Roads without a documented opening date appear at an estimated date.',
   center: [12.9660, 77.5760],              // the pete
   kx: 108.3, ky: 110.9,                    // km per degree lon / lat at 13°N

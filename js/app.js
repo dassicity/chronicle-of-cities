@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s);
 const GEO = window.GEO, ERAS = window.ERAS, PLACES = window.PLACES, CITY = window.CITY;
 const KX = CITY.kx, KY = CITY.ky;           // km per degree lon / lat at this latitude
 const CENTER = [CITY.center[1], CITY.center[0]];   // historic core, as [lon, lat]
-const NOW = CITY.now || 2026.99;
+let NOW = CITY.now || 2026.99;
 const BBOX = CITY.bbox;                     // [W, S, E, N]
 
 /* ---------- events ---------- */
@@ -20,6 +20,13 @@ function parseDate(e) {
 }
 const EVENTS = [].concat(...Object.keys(window).filter(k => /^EVENTS\d+$/.test(k)).map(k => window[k]))
   .map(e => Object.assign(e, parseDate(e))).sort((a, b) => a.y - b.y);
+// The timeline finds the current event by its date, so no two may share one: events of the same day keep their order in the
+// data file and are set about two hours apart. `tie` is an event's place among those of its day (0 = first).
+for (let i = 1, y0 = EVENTS[0].y; i < EVENTS.length; i++) {
+  const e = EVENTS[i]; EVENTS[0].tie = 0;
+  if (e.y - y0 < 1e-6) { e.tie = EVENTS[i - 1].tie + 1; e.y = y0 + e.tie * 2e-4; } else { e.tie = 0; y0 = e.y; }
+}
+NOW = Math.max(NOW, EVENTS[EVENTS.length - 1].y);   // the timeline always reaches the last event
 const ll = p => [p[1], p[0]];               // data files use [lat, lon]; canvas code uses [lon, lat]
 
 /* ---------- era palettes (lighting) ---------- */
@@ -109,7 +116,8 @@ if (GEO.land) {
   const inLand = (x, y) => GEO.land.some(f => { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if ((f[i + 1] > y) !== (f[j + 1] > y) && x < (f[j] - f[i]) * (y - f[i + 1]) / (f[j + 1] - f[i + 1]) + f[i]) c = !c; return c; });
   for (const w of GEO.water) if (w.a > .02) { let k = 0, t = 0; const st = 2 * Math.max(1, Math.floor(w.p.length / 80)); for (let i = 0; i < w.p.length; i += st) { t++; if (inLand(w.p[i], w.p[i + 1])) k++; } w.sea = k < t * .8; }
   // CITY.edgeFill = km: bays narrower than this on the east edge are closed beyond the box instead of running on as long inlets
-  GEO.caps = [];
+  // CITY.farLand = [[lat, lon]...]: a rough outline of land beyond the box that the edge alone cannot show
+  GEO.caps = (CITY.farLand || []).map(r => r.flatMap(ll));
   if (CITY.edgeFill) {
     const ys = []; for (const r of GEO.land) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i] > x1 - 2e-4 && r[j] > x1 - 2e-4) ys.push([Math.min(r[i + 1], r[j + 1]), Math.max(r[i + 1], r[j + 1])]);
     ys.sort((a, b) => a[0] - b[0]);
@@ -555,7 +563,7 @@ function setYear(y, opts = {}) {
   }
   $('#tlCount').textContent = cur >= 0 ? `junction ${cur + 1} of ${EVENTS.length}` : '';
   updateEdges();
-  if (!opts.noHash) { clearTimeout(setYear.h); setYear.h = setTimeout(() => history.replaceState(null, '', '#y=' + Y.toFixed(2)), 300); }
+  if (!opts.noHash) { clearTimeout(setYear.h); setYear.h = setTimeout(() => history.replaceState(null, '', '#y=' + (cur >= 0 && Math.abs(EVENTS[cur].y - Y) < 1e-6 ? +Y.toFixed(6) : Y.toFixed(2))), 300); }
   if (opts.reveal) { const sc = $('#tlScroll'), hx = y2t(Y) * r.width + 18; if (hx < sc.scrollLeft + 40 || hx > sc.scrollLeft + sc.clientWidth - 40) sc.scrollLeft = hx - sc.clientWidth / 2; }
 }
 function go(i, opts) { i = Math.max(0, Math.min(EVENTS.length - 1, i)); cur = -2; setYear(EVENTS[i].y, Object.assign({ reveal: true }, opts)); }
@@ -674,7 +682,7 @@ function wire() {
   const tl = $('#tlInner'); let tdrag = false;
   const snap = (y, reach = 7) => { const r = trackRect(); let best = null, bd = reach; EVENTS.forEach((e, i) => { const d = Math.abs((y2t(e.y) - y2t(y)) * r.width); if (d < bd) { bd = d; best = i; } }); return best; };
   const tlPress = e => {                              // what a press on the timeline means
-    if (e.target.dataset.i != null && e.target.parentNode.id === 'tlTicks') { stop(); go(+e.target.dataset.i); return true; }
+    if (e.target.dataset.i != null && e.target.parentNode.id === 'tlTicks') { stop(); const i = +e.target.dataset.i; go(i - EVENTS[i].tie); return true; }   // marks of one day lie on top of each other: open the first
     if (e.target.parentNode.id === 'tlEras') { stop(); const era = ERAS[+e.target.dataset.i]; const i = EVENTS.findIndex(x => x.y >= era.from); if (i >= 0) go(i); return true; }
     return false;
   };
@@ -754,10 +762,10 @@ function wire() {
 function buildLegend() {
   $('#legend').innerHTML = [
     ['<i class="sq" style="background:#b3541e"></i>', 'buildings — growth model'],
-    ['<i class="poly" style="background:#7fb0c8"></i>', 'lakes and tanks'],
+    ['<i class="poly" style="background:#7fb0c8"></i>', CITY.legendWater || 'water'],
     ['<i style="border-color:#8f8470"></i>', 'main roads'],
-    ['<i style="border-color:#222;border-top-style:dashed"></i>', 'railways'],
-    ['<i style="border-color:#b04fd0;border-top-width:3px"></i>', 'metro (dotted = being built)'],
+    ['<i style="border-color:#9aa3b0;border-top-style:dashed"></i>', 'railways'],
+    ['<i style="border-color:#b04fd0;border-top-width:3px"></i>', (CITY.legendMetro || 'metro') + ' (dotted = being built)'],
     ['<i style="border-color:#a02c2c;border-top-style:dashed"></i>', 'walls and city limits']
   ].map(([i, t]) => `<div>${i}${t}</div>`).join('');
 }
@@ -768,11 +776,16 @@ document.querySelector('#plaque .city').textContent = CITY.name;
 document.querySelector('#plaque .sub').textContent = CITY.sub || 'Chronicle of a City';
 $('#map').setAttribute('aria-label', 'Historical map of ' + CITY.name);
 if (CITY.about) $('#aboutDiagram').textContent = CITY.about;
+if (CITY.waterNote) $('#aboutWater').textContent = CITY.waterNote;
 resize(); buildTimeline(); fitTimeline(); buildLegend(); wire();
 fitCity(false);
 buildDots();
 const m = location.hash.match(/y=([\d.]+)/);
-if (m) { cur = -2; setYear(+m[1], { force: true, reveal: true }); } else { follow = false; go(0); follow = true; }
+if (m) {
+  // a link that names an event to within a rounding error opens that event; otherwise the map opens at that year
+  const y = +m[1]; let best = -1, d = .0051; EVENTS.forEach((e, i) => { const k = Math.abs(e.y - y); if (k < d - 1e-9) { d = k; best = i; } });
+  if (best >= 0) go(best); else { cur = -2; setYear(y, { force: true, reveal: true }); }
+} else { follow = false; go(0); follow = true; }
 requestAnimationFrame(frame);
 window.__atlas = { EVENTS, PLACES, view, go, setYear, get Y() { return Y; }, get dots() { return DOTS.n; }, metroSegs };
 })();
