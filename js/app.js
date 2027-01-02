@@ -195,6 +195,7 @@ const base = document.createElement('canvas'), bx = base.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 const view = { cx: CENTER[0], cy: CENTER[1], s: 18 };      // s = px per km
 let fly = null, dirty = true;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const PX = lon => W / 2 + (lon - view.cx) * KX * view.s;
 const PY = lat => H / 2 - (lat - view.cy) * KY * view.s;
 const unproject = (x, y) => [view.cx + (x - W / 2) / (KX * view.s), view.cy - (y - H / 2) / (KY * view.s)];
@@ -213,7 +214,7 @@ function fitBounds(x0, y0, x1, y1, animate = true) {
   const m = insets(), w = Math.max(100, W - m.l - m.r), h = Math.max(100, H - m.t - m.b);
   const s = Math.min(w / ((x1 - x0) * KX), h / ((y1 - y0) * KY));
   const cx = (x0 + x1) / 2 + ((m.r - m.l) / 2) / (KX * s), cy = (y0 + y1) / 2 - ((m.b - m.t) / 2) / (KY * s);
-  if (animate) fly = { from: { ...view }, to: { cx, cy, s }, t0: performance.now(), dur: 900 };
+  if (animate && !calm.matches) fly = { from: { ...view }, to: { cx, cy, s }, t0: performance.now(), dur: 400 };
   else { Object.assign(view, { cx, cy, s }); dirty = true; }
 }
 let cityBB = null;
@@ -528,18 +529,50 @@ const TB = [[EVENTS[0].y - 12, 0], ...CITY.tb, [Math.floor(NOW) + 1, 1]];
 function y2t(y) { for (let i = 0; i < TB.length - 1; i++) if (y <= TB[i + 1][0]) return TB[i][1] + (TB[i + 1][1] - TB[i][1]) * (y - TB[i][0]) / (TB[i + 1][0] - TB[i][0]); return 1; }
 function t2y(t) { t = Math.max(0, Math.min(1, t)); for (let i = 0; i < TB.length - 1; i++) if (t <= TB[i + 1][1]) return TB[i][0] + (TB[i + 1][0] - TB[i][0]) * (t - TB[i][1]) / (TB[i + 1][1] - TB[i][1]); return TB[TB.length - 1][0]; }
 const pct = y => (y2t(y) * 100).toFixed(3) + '%';
+const eraClass = e => 'era-' + (ERAS.indexOf(e) % 6 + 1);
+const eraLabel = e => e.short || e.name;
+const compact = matchMedia('(max-width: 767px), (max-height: 499px)');
 let tlZoom = 1;
-// narrow screens: never squeeze the junctions tighter than a ~1100px strip; the strip scrolls sideways instead
-const minZoom = () => Math.max(1, 1100 / ($('#tlScroll').clientWidth || 1100));
-function fitTimeline() { if (tlZoom < minZoom() || tlZoom === fitTimeline.last) { tlZoom = minZoom(); } fitTimeline.last = minZoom(); $('#tlInner').style.width = (tlZoom * 100) + '%'; }
+// narrow screens: never squeeze the events tighter than a ~1100px strip; the strip scrolls sideways instead
+const panelW = () => $('#timeline').clientWidth || 1100;
+const minZoom = () => Math.max(1, 1100 / panelW());
+function sizeTimeline() { $('#timeline').classList.toggle('stretched', tlZoom > 1.001); $('#tlInner').style.width = tlZoom > 1.001 ? Math.round(tlZoom * panelW()) + 'px' : ''; }
+function fitTimeline() { if (tlZoom < minZoom() || tlZoom === fitTimeline.last) { tlZoom = minZoom(); } fitTimeline.last = minZoom(); sizeTimeline(); }
+let bands = [], years = [];
 function buildTimeline() {
-  $('#tlEras').innerHTML = ERAS.map((e, i) => `<div data-i="${i}" title="${e.name} · ${e.from}–${e.to > 2026 ? 'today' : e.to}" style="left:${pct(Math.max(e.from, TB[0][0]))};width:calc(${pct(Math.min(e.to, 2027))} - ${pct(Math.max(e.from, TB[0][0]))});background:${e.color}">${e.short || e.name}</div>`).join('');
-  const groups = {};
-  EVENTS.forEach(e => { if (e.g && e.war) { const g = groups[e.g] || (groups[e.g] = [e.y, e.y]); g[0] = Math.min(g[0], e.y); g[1] = Math.max(g[1], e.y); } });
-  $('#tlGroups').innerHTML = Object.entries(groups).map(([n, g]) => `<div title="${n}" style="left:${pct(g[0])};width:calc(${pct(g[1])} - ${pct(g[0])})"></div>`).join('');
-  $('#tlTicks').innerHTML = EVENTS.map((e, i) => `<b data-i="${i}" class="${e.major ? 'major' : ''} ${e.war ? 'war' : ''}" style="left:${pct(e.y)}"></b>`).join('');
+  const from = e => Math.max(e.from, TB[0][0]), to = e => Math.min(e.to, TB[TB.length - 1][0]);
+  $('#tlEras').innerHTML = ERAS.map(e => `<div class="${eraClass(e)}" style="left:${pct(from(e))};width:calc(${pct(to(e))} - ${pct(from(e))})"><span class="off">${esc(eraLabel(e))}</span></div>`).join('');
+  bands = [...document.querySelectorAll('#tlEras span')].map((el, i) => ({ el, a: y2t(from(ERAS[i])), b: y2t(to(ERAS[i])) }));
+  $('#tlTicks').innerHTML = EVENTS.map(e => `<b${e.war ? ' class="war"' : e.major ? ' class="major"' : ''} style="left:${pct(e.y)}"></b>`).join('');
   const yrs = CITY.yearLabels.filter(y => y > TB[0][0]);
-  $('#tlYears').innerHTML = yrs.map(y => `<span style="left:${pct(y)}">${y}</span>`).join('');
+  $('#tlYears').innerHTML = yrs.map(y => `<span class="off" style="left:${pct(y)}">${y}</span>`).join('');
+  years = [...document.querySelectorAll('#tlYears span')].map((el, i) => ({ el, y: yrs[i], t: y2t(yrs[i]), rank: [100, 50, 20, 10].findIndex(n => yrs[i] % n === 0) }));
+  for (const l of years) if (l.rank < 0) l.rank = 9;
+  const k = $('#tlTrack'); k.setAttribute('aria-valuemin', Math.floor(TB[0][0])); k.setAttribute('aria-valuemax', Math.floor(NOW));
+  measureTimeline();
+}
+function measureTimeline() { for (const l of bands.concat(years)) l.w = l.el.offsetWidth; }     // again once the fonts are in
+/* Places what depends on the strip's width and scroll: an era's name shows only where all of it fits in the visible part of its
+   band, year labels keep 44px from each other and clear of the marker's flag, and the flag stays inside the panel. */
+function layoutTimeline() {
+  const tr = $('#tlTrack'), sc = $('#tlScroll'), flag = $('#tlHandleYear');
+  const w = tr.offsetWidth, pad = parseFloat(getComputedStyle($('#tlInner')).paddingLeft), lo = sc.scrollLeft - pad, hi = lo + sc.clientWidth, fw = flag.offsetWidth;
+  const x = y2t(Y) * w, shift = Math.max(3 - pad - (x - fw / 2), 0) + Math.min(w + pad - 3 - (x + fw / 2), 0), fx = x + shift;
+  $('#tlHandle').style.transform = `translateX(${x}px)`; flag.style.transform = `translateX(calc(-50% + ${shift}px))`;
+  for (const b of bands) {
+    const x0 = Math.max(b.a * w, lo), x1 = Math.min(b.b * w, hi), fits = x1 - x0 >= b.w + 17;
+    if (fits !== b.on) { b.on = fits; b.el.classList.toggle('off', !fits); }
+    if (fits) { const k = Math.round(x0 - b.a * w + 8); if (k !== b.k) { b.k = k; b.el.style.transform = `translateX(${k}px)`; } }
+  }
+  if (layoutTimeline.w !== w) {                       // rounder years claim their place first
+    layoutTimeline.w = w; const kept = [];
+    for (const l of [...years].sort((a, b) => a.rank - b.rank || a.y - b.y)) { l.keep = kept.every(t => Math.abs(t - l.t) * w >= 44); if (l.keep) kept.push(l.t); }
+  }
+  for (const l of years) {
+    const c = l.t * w, on = l.keep && Math.abs(c - fx) > (fw + l.w) / 2 + 2 && c - l.w / 2 > lo + 2 && c + l.w / 2 < hi - 2;
+    if (on !== l.on) { l.on = on; l.el.classList.toggle('off', !on); }
+  }
+  $('#tlLeft').classList.toggle('on', sc.scrollLeft > 8); $('#tlRight').classList.toggle('on', sc.scrollWidth - sc.scrollLeft - sc.clientWidth > 8);
 }
 function trackRect() { return $('#tlTrack').getBoundingClientRect(); }
 function yearFromClientX(x) { const r = trackRect(); return t2y((x - r.left) / r.width); }
@@ -551,20 +584,22 @@ function setYear(y, opts = {}) {
   const changed = i !== cur; cur = i;
   dirty = true;
   // chrome
-  const era = eraAt(Y);
-  $('#year').innerHTML = Y < 1000 ? `${Math.floor(Y)}<small>CE</small>` : Math.floor(Y);
-  $('#eraName').textContent = era.name; $('#eraSwatch').style.background = era.color; $('#eraRuler').textContent = era.ruler || '';
-  const r = trackRect(), inner = $('#tlInner').getBoundingClientRect();
-  $('#tlHandle').style.left = (r.left - inner.left - 18 + y2t(Y) * r.width) + 'px';
-  $('#tlHandleYear').textContent = fmtYear(Y);
-  if (changed || opts.force) {
-    document.querySelectorAll('#tlTicks b').forEach((b, k) => { b.classList.toggle('on', k === cur); b.classList.toggle('past', k < cur); });
-    showCard(); if (follow && !opts.noFly && cur >= 0) fitEvent(EVENTS[cur]);
+  const era = eraAt(Y), flag = fmtYear(Y);
+  if (flag !== setYear.flag) { setYear.flag = flag; $('#year').innerHTML = Y < 1000 ? `${Math.floor(Y)}<small>CE</small>` : Math.floor(Y); $('#tlHandleYear').textContent = flag; }
+  if (era !== setYear.era || opts.force) {
+    setYear.era = era; $('#era').className = eraClass(era); $('#eraRuler').textContent = era.ruler || '';
+    const n = $('#eraName'); n.textContent = era.name; if (compact.matches && n.scrollWidth > n.clientWidth) n.textContent = eraLabel(era);
   }
-  $('#tlCount').textContent = cur >= 0 ? `junction ${cur + 1} of ${EVENTS.length}` : '';
-  updateEdges();
+  const track = $('#tlTrack'); track.setAttribute('aria-valuenow', Math.floor(Y)); track.setAttribute('aria-valuetext', `${flag}, ${/^\d/.test(eraLabel(era)) ? era.name : eraLabel(era)}`);
+  if (changed || opts.force) { showCard(); if (follow && !opts.noFly && cur >= 0) fitEvent(EVENTS[cur]); }
+  $('#tlCount').innerHTML = cur >= 0 ? `<b>${cur + 1}</b> of ${EVENTS.length}` : '';
+  $('#btnPrev').disabled = cur < 0 || (cur === 0 && Y - EVENTS[0].y < 1e-3); $('#btnNext').disabled = cur >= EVENTS.length - 1;
   if (!opts.noHash) { clearTimeout(setYear.h); setYear.h = setTimeout(() => history.replaceState(null, '', '#y=' + (cur >= 0 && Math.abs(EVENTS[cur].y - Y) < 1e-6 ? +Y.toFixed(6) : Y.toFixed(2))), 300); }
-  if (opts.reveal) { const sc = $('#tlScroll'), hx = y2t(Y) * r.width + 18; if (hx < sc.scrollLeft + 40 || hx > sc.scrollLeft + sc.clientWidth - 40) sc.scrollLeft = hx - sc.clientWidth / 2; }
+  if (opts.reveal && tlZoom > 1.001) {                // a phone keeps the year in the middle; a wide strip moves only when the marker nears its edge
+    const sc = $('#tlScroll'), t = $('#tlTrack'), hx = y2t(Y) * t.offsetWidth + t.offsetLeft - $('#tlInner').offsetLeft;
+    if (compact.matches || hx < sc.scrollLeft + 40 || hx > sc.scrollLeft + sc.clientWidth - 40) sc.scrollLeft = hx - sc.clientWidth / 2;
+  }
+  layoutTimeline();
 }
 function go(i, opts) { i = Math.max(0, Math.min(EVENTS.length - 1, i)); cur = -2; setYear(EVENTS[i].y, Object.assign({ reveal: true }, opts)); }
 
@@ -576,7 +611,7 @@ async function loadPhoto(title) {
   photoCache.set(title, p); return p;
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const srcList = src => (src || []).map(([l, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a></li>`).join('');
+const srcList = src => (src || []).map(([l, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(l.replace(/ — Wikipedia$/, ' on Wikipedia'))}</a></li>`).join('');
 // analytics (js/analytics.js): an event counts as read once its card has stayed up for three seconds
 const cityId = window.CITY_ID;
 const tr = (name, params) => { if (window.track) window.track(name, Object.assign({ city: cityId }, params)); };
@@ -584,7 +619,7 @@ function showCard() {
   const e = EVENTS[cur]; if (!e) return;
   clearTimeout(showCard.t); showCard.t = setTimeout(() => tr('event_view', { event_title: e.t, event_year: Math.floor(e.y), decade: Math.floor(e.y / 10) * 10, era: eraAt(e.y).name }), 3000);
   let grp = '';
-  if (e.g) { const all = EVENTS.filter(x => x.g === e.g); grp = `${e.g} · ${all.indexOf(e) + 1} of ${all.length}`; }
+  if (e.g) { const all = EVENTS.filter(x => x.g === e.g); grp = `${e.g}. ${all.indexOf(e) + 1} of ${all.length}`; }
   $('#cardGroup').textContent = grp;
   $('#cardDate').textContent = e.disp;
   $('#cardTitle').textContent = e.t;
@@ -593,15 +628,14 @@ function showCard() {
   $('#cardSrc').innerHTML = srcList((e.src || []).concat(e.find ? [['Search Wikipedia: ' + e.find, 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(e.find)]] : []).concat(e.wiki && !(e.src || []).some(s => decodeURIComponent(s[1]).replace(/_/g, ' ').endsWith('/' + e.wiki)) ? [[e.wiki + ' — Wikipedia', wurl]] : []));
   $('#cardKey').innerHTML = (e.fx || []).filter(f => f.label || f.key).map(f => {
     const col = FXCOL[f.c] || f.c || (f.metro ? (metroSegs.find(s => new RegExp(f.metro).test(s.n)) || {}).c : null) || (e.war ? FXCOL.red : FXCOL.gold);
-    return `<li><i class="${f.zone || f.poly ? 'zone' : f.mark ? 'dot' : ''}" style="${f.mark ? 'background' : 'border-color'}:${col}"></i>${esc(f.key || f.label)}</li>`;
+    return `<li><i class="${f.zone || f.poly ? 'zone' : f.mark ? 'dot' : ''}" style="--c:${col}"></i>${esc(f.key || f.label)}</li>`;
   }).join('');
-  const img = $('#cardPhoto'); img.classList.remove('on'); $('#cardPhotoCredit').textContent = '';
-  if (e.wiki && !e.nophoto) { const want = e; loadPhoto(e.wiki).then(p => { if (!p || EVENTS[cur] !== want) return; img.onload = () => { img.classList.add('on'); updateMore(); }; img.src = p.src; img.alt = p.title; $('#cardPhotoLink').href = p.page; $('#cardPhotoCredit').textContent = `Photo: Wikipedia, “${p.title}” — click for source and licence`; }); }
+  const img = $('#cardPhoto'), fig = $('#cardFig'); fig.hidden = true;
+  if (e.wiki && !e.nophoto) { const want = e; loadPhoto(e.wiki).then(p => { if (!p || EVENTS[cur] !== want) return; img.onload = () => { fig.hidden = false; updateMore(); }; img.src = p.src; img.alt = p.title; $('#cardPhotoLink').href = p.page; $('#cardPhotoCredit').textContent = `, “${p.title}” — click for source and licence`; }); }
   $('#cardBody').scrollTop = 0; requestAnimationFrame(updateMore);
 }
 // show the "more" cue only while the card still has text below the fold
 function updateMore() { const b = $('#cardBody'); $('#cardMore').classList.toggle('on', b.scrollHeight - b.scrollTop - b.clientHeight > 14); }
-function updateEdges() { const sc = $('#tlScroll'); $('#tlLeft').classList.toggle('on', sc.scrollLeft > 8); $('#tlRight').classList.toggle('on', sc.scrollWidth - sc.scrollLeft - sc.clientWidth > 8); }
 
 /* ---------- tooltip ---------- */
 const tip = $('#tip'); let pinned = false;
@@ -612,9 +646,9 @@ function placeTip(p) {
     (names.length > 1 || (names[0] && names[0][1] !== p.n) ? `<ul class="names">${names.map(([y, n]) => `<li>${y < 1000 ? 'c. ' + y : 'from ' + y}: <b>${esc(n)}</b></li>`).join('')}${names[names.length - 1][1] !== p.n ? `<li>today: <b>${esc(p.n)}</b></li>` : ''}</ul>` : '') +
     `<p>${esc(p.h)}</p>` + (p.today ? `<p><b>Today:</b> ${esc(p.today)}</p>` : '') +
     `<div class="then">${first < 1700 ? 'Recorded by' : 'Laid out / settled from'} ${first < 1000 ? 'c. ' + first + ' CE' : first}</div>` +
-    `<ul class="src" style="list-style:none;padding:0;margin:6px 0 0">${srcList((p.src || []).concat(p.w ? [['Wikipedia: ' + p.w, 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.w.replace(/ /g, '_'))]] : []))}</ul>` + (pinned ? '' : `<div class="hint">click to pin and open links</div>`);
+    `<ul class="src">${srcList((p.src || []).concat(p.w ? [['Wikipedia: ' + p.w, 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.w.replace(/ /g, '_'))]] : []))}</ul>` + (pinned ? '' : `<div class="hint">click to pin and open links</div>`);
 }
-function eventTip(i) { const e = EVENTS[i]; return `<h3>${esc(e.lm || e.t)}</h3><div class="then">${esc(e.disp)} — ${esc(e.t)}</div><div class="hint">click to go to this junction</div>`; }
+function eventTip(i) { const e = EVENTS[i]; return `<h3>${esc(e.lm || e.t)}</h3><div class="then">${esc(e.disp)} — ${esc(e.t)}</div><div class="hint">click to go to this event</div>`; }
 function hitAt(x, y, pad = 0) { for (let i = hitList.length - 1; i >= 0; i--) { const h = hitList[i]; if (Math.abs(x - h.x) < h.r + pad && Math.abs(y - h.y) < (h.ry || h.r) + pad) return h; } return null; }
 const tlTop = () => $('#timeline').getBoundingClientRect().top;
 function showTip(h, x, y) {
@@ -679,81 +713,105 @@ function wire() {
   cv.addEventListener('dblclick', e => { const [lon, lat] = unproject(e.clientX, e.clientY); fly = { from: { ...view }, to: { cx: lon, cy: lat, s: Math.min(900, view.s * 2) }, t0: performance.now(), dur: 400 }; });
 
   // timeline
-  const tl = $('#tlInner'); let tdrag = false;
+  // The whole track drags with a mouse. A press that does not move opens the event under it, or the first event of an era's band.
+  // Touch: a swipe scrolls the strip, a tap is a press, and the marker itself drags.
+  const tl = $('#tlTrack'), card = $('#card'); let tdrag = false, tap = null;
+  const live = () => card.setAttribute('aria-live', playing || tdrag ? 'off' : 'polite');
   const snap = (y, reach = 7) => { const r = trackRect(); let best = null, bd = reach; EVENTS.forEach((e, i) => { const d = Math.abs((y2t(e.y) - y2t(y)) * r.width); if (d < bd) { bd = d; best = i; } }); return best; };
-  const tlPress = e => {                              // what a press on the timeline means
-    if (e.target.dataset.i != null && e.target.parentNode.id === 'tlTicks') { stop(); const i = +e.target.dataset.i; go(i - EVENTS[i].tie); return true; }   // marks of one day lie on top of each other: open the first
-    if (e.target.parentNode.id === 'tlEras') { stop(); const era = ERAS[+e.target.dataset.i]; const i = EVENTS.findIndex(x => x.y >= era.from); if (i >= 0) go(i); return true; }
-    return false;
+  const markAt = (e, reach = 7) => {                  // the mark under the pointer; larger marks reach further, and marks of one day open the first
+    const r = trackRect(), x = e.clientX - r.left; let best = -1, bd = reach;
+    EVENTS.forEach((v, i) => { const d = Math.abs(y2t(v.y) * r.width - x) - (v.war ? 4 : v.major ? 5 : 0); if (d < bd) { bd = d; best = i; } });
+    return best < 0 ? -1 : best - EVENTS[best].tie;
   };
-  let tap = null;
+  const eraBand = e => e.clientY - trackRect().top < 28 ? eraAt(yearFromClientX(e.clientX)) : null;
+  const press = (e, reach) => {
+    stop(); const era = eraBand(e), i = era ? EVENTS.findIndex(x => x.y >= era.from) : markAt(e, reach);
+    if (i >= 0) go(i); else { setYear(yearFromClientX(e.clientX), { noFly: true }); if (follow && cur >= 0) fitEvent(EVENTS[cur]); }
+  };
   tl.addEventListener('pointerdown', e => {
-    // touch: a swipe scrolls the strip, a tap picks a year, and only the marker itself drags
-    if (e.pointerType !== 'mouse' && !e.target.closest('#tlHandle')) { tap = { x: e.clientX, y: e.clientY }; return; }
-    if (tlPress(e)) return;
-    tdrag = true; try { tl.setPointerCapture(e.pointerId); } catch (_) {} stop(); setYear(yearFromClientX(e.clientX), { noFly: true });
+    if (e.button) return;
+    tap = { x: e.clientX, y: e.clientY, drag: e.pointerType === 'mouse' || !!e.target.closest('#tlHandle') };
+    if (tap.drag) { try { tl.setPointerCapture(e.pointerId); } catch (_) {} }
   });
   tl.addEventListener('pointermove', e => {
+    if (tap && tap.drag && !tdrag && Math.abs(e.clientX - tap.x) > 2) { tdrag = true; live(); stop(); hideTip(); }
     if (tdrag) { setYear(yearFromClientX(e.clientX), { noFly: true }); return; }
     if (e.pointerType !== 'mouse') return;
-    const t = e.target;
-    if (t.dataset.i != null && t.parentNode.id === 'tlTicks') { const ev = EVENTS[+t.dataset.i]; tip.innerHTML = `<h3>${esc(ev.t)}</h3><div class="then">${esc(ev.disp)}</div>`; tip.style.display = 'block'; pinned = false; tip.classList.remove('pin'); const r = tip.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, e.clientX - r.width / 2)) + 'px'; tip.style.top = (tlTop() - 8 - r.height) + 'px'; }
-    else hideTip();
+    const era = eraBand(e), y = e.clientY - trackRect().top, i = !era && y < 64 ? markAt(e, 3) : -1;
+    if (!era && i < 0) return hideTip();
+    pinned = false; tip.classList.remove('pin');
+    tip.innerHTML = era ? `<h3>${esc(era.name)}</h3><div class="then">${era.from <= 0 ? 'until ' + Math.floor(era.to) : Math.floor(era.from) + ' to ' + (era.to > NOW ? 'today' : Math.floor(era.to))}</div>` : `<h3>${esc(EVENTS[i].t)}</h3><div class="then">${esc(EVENTS[i].disp)}</div>`;
+    tip.style.display = 'block'; const r = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, e.clientX - r.width / 2)) + 'px'; tip.style.top = (tlTop() - 8 - r.height) + 'px';
   });
   tl.addEventListener('pointerleave', hideTip);
-  tl.addEventListener('pointercancel', () => { tap = null; tdrag = false; });
+  tl.addEventListener('pointercancel', () => { tap = null; tdrag = false; live(); });
   tl.addEventListener('pointerup', e => {
-    if (tap) {
-      const still = Math.abs(e.clientX - tap.x) + Math.abs(e.clientY - tap.y) < 10; tap = null;
-      if (still && !tlPress(e)) { stop(); const y = yearFromClientX(e.clientX), s = snap(y, 14); if (s != null) go(s); else setYear(y); }
-      return;
-    }
-    if (!tdrag) return; tdrag = false; const s = snap(yearFromClientX(e.clientX)); if (s != null) go(s); else if (follow && cur >= 0) fitEvent(EVENTS[cur]);
+    const was = tap; tap = null; if (!was) return;
+    if (!tdrag) { if (Math.abs(e.clientX - was.x) + Math.abs(e.clientY - was.y) < 10) press(e, e.pointerType === 'mouse' ? 4 : 14); return; }
+    tdrag = false; const s = snap(yearFromClientX(e.clientX)); if (s != null) go(s); else if (follow && cur >= 0) fitEvent(EVENTS[cur]);
+    live();
   });
   $('#tlScroll').addEventListener('wheel', e => {
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // native horizontal scroll
     e.preventDefault();
     const sc = $('#tlScroll'), r = trackRect(), anchor = (e.clientX - r.left) / r.width;
     tlZoom = Math.max(minZoom(), Math.min(Math.max(12, minZoom() * 4), tlZoom * Math.exp(-e.deltaY * .003)));
-    $('#tlInner').style.width = (tlZoom * 100) + '%';
+    sizeTimeline();
     const r2 = trackRect(); sc.scrollLeft += (r2.left + anchor * r2.width) - e.clientX;
     setYear(Y, { noFly: true, noHash: true });
   }, { passive: false });
 
-  const stop = () => { if (playing) { clearInterval(playing); playing = null; $('#btnPlay').textContent = '▶'; } };
+  const stop = () => { if (playing) { clearInterval(playing); playing = null; playUi(); } };
+  const playUi = () => { const b = $('#btnPlay'); b.classList.toggle('playing', !!playing); b.setAttribute('aria-label', playing ? 'Pause' : 'Play'); live(); };
   $('#btnPrev').onclick = () => { stop(); go(Math.abs(EVENTS[Math.max(cur, 0)].y - Y) > 1e-3 ? cur : cur - 1); };
   $('#btnNext').onclick = () => { stop(); go(cur + 1); };
-  $('#btnPlay').onclick = () => { if (playing) return stop(); tr('play_start', { event_year: Math.floor(Y) }); $('#btnPlay').textContent = '❚❚'; if (cur >= EVENTS.length - 1) go(0); else go(cur + 1); playing = setInterval(() => { if (cur >= EVENTS.length - 1) return stop(); go(cur + 1); }, 4200); };
+  $('#btnPlay').onclick = () => { if (playing) return stop(); tr('play_start', { event_year: Math.floor(Y) }); playing = setInterval(() => { if (cur >= EVENTS.length - 1) return stop(); go(cur + 1); }, 4200); playUi(); if (cur >= EVENTS.length - 1) go(0); else go(cur + 1); };
   $('#btnCity').onclick = () => fitCity(true);
   $('#chkFollow').onchange = e => { follow = e.target.checked; };
   $('#chkLabels').onchange = e => { showLabels = e.target.checked; dirty = true; };
-  $('#btnAbout').onclick = () => $('#about').showModal();
+  // the ? panel
+  const about = $('#about'), ask = $('#btnAbout');
+  const showAbout = on => { if (on === !about.hidden) return; about.hidden = !on; ask.setAttribute('aria-expanded', on); if (on) { about.scrollTop = 0; about.focus(); uncoach(); } else if (about.contains(document.activeElement) || document.activeElement === document.body) ask.focus({ preventScroll: true }); };
+  const placeAbout = () => {                         // above the controls; under the year panel if that leaves enough height, otherwise beside it
+    about.style.cssText = ''; if (compact.matches) return;
+    const p = $('#plaque').getBoundingClientRect(), t = $('#tools').getBoundingClientRect(), side = card.getBoundingClientRect().left - p.right - 24, room = t.top - p.bottom - 24;
+    if (room >= 300) about.style.maxHeight = room + 'px'; else if (side >= 300) { about.style.left = p.right + 12 + 'px'; about.style.width = Math.min(420, side) + 'px'; }
+  };
+  ask.onclick = () => { placeAbout(); showAbout(about.hidden); };
+  $('#btnAboutClose').onclick = () => showAbout(false);
+  addEventListener('pointerdown', e => { if (!about.hidden && !about.contains(e.target) && !ask.contains(e.target)) showAbout(false); }, true);
   // hints
+  const glide = () => calm.matches ? 'auto' : 'smooth';
   $('#cardBody').addEventListener('scroll', updateMore, { passive: true });
-  $('#cardMore').onclick = () => { const b = $('#cardBody'); b.scrollBy({ top: b.clientHeight * .75, behavior: 'smooth' }); };
-  $('#tlScroll').addEventListener('scroll', updateEdges, { passive: true });
-  $('#tlLeft').onclick = () => $('#tlScroll').scrollBy({ left: -$('#tlScroll').clientWidth * .7, behavior: 'smooth' });
-  $('#tlRight').onclick = () => $('#tlScroll').scrollBy({ left: $('#tlScroll').clientWidth * .7, behavior: 'smooth' });
+  $('#cardMore').onclick = () => { const b = $('#cardBody'); b.scrollBy({ top: b.clientHeight * .75, behavior: glide() }); };
+  let queued = 0; $('#tlScroll').addEventListener('scroll', () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; layoutTimeline(); }); }, { passive: true });
+  $('#tlLeft').onclick = () => $('#tlScroll').scrollBy({ left: -$('#tlScroll').clientWidth * .7, behavior: glide() });
+  $('#tlRight').onclick = () => $('#tlScroll').scrollBy({ left: $('#tlScroll').clientWidth * .7, behavior: glide() });
   const touch = matchMedia('(pointer: coarse)').matches, coach = $('#coach');
-  coach.innerHTML = touch ? '<b>Drag</b> to move · <b>pinch</b> to zoom · <b>tap a name</b> for its history' : '<b>Drag</b> to move · <b>scroll</b> to zoom · <b>hover a name</b> for its history';
-  setTimeout(() => coach.classList.add('on'), 900);
-  const uncoach = () => coach.classList.remove('on'); setTimeout(uncoach, 11000);
-  cv.addEventListener('pointerdown', uncoach); cv.addEventListener('wheel', uncoach, { passive: true });
-  $('#btnNext').classList.add('nudge'); $('#tlHandle').classList.add('nudge');
-  const unnudge = () => { $('#btnNext').classList.remove('nudge'); $('#tlHandle').classList.remove('nudge'); };
-  $('#timeline').addEventListener('pointerdown', unnudge); addEventListener('keydown', unnudge);
-  $('#cardToggle').onclick = () => { setTimeout(updateMore, 300); $('#card').classList.toggle('closed'); if (follow && cur >= 0) fitEvent(EVENTS[cur]); };
+  coach.innerHTML = touch ? '<b>Drag</b> to move, <b>pinch</b> to zoom, <b>tap a name</b> for its history' : '<b>Drag</b> to move, <b>scroll</b> to zoom, <b>hover a name</b> for its history';
+  let coached = false; const uncoach = () => { coached = true; coach.classList.remove('on'); };
+  setTimeout(() => { if (!coached) coach.classList.add('on'); }, 900); setTimeout(uncoach, 11000);
+  for (const k of ['pointerdown', 'wheel', 'keydown']) addEventListener(k, uncoach, { passive: true, capture: true });
+  $('#cardToggle').onclick = e => {
+    const closed = card.classList.toggle('closed'), b = e.currentTarget; b.setAttribute('aria-expanded', !closed); b.setAttribute('aria-label', closed ? 'Unfold the story' : 'Fold the story');
+    updateMore(); if (follow && cur >= 0) fitEvent(EVENTS[cur]);
+  };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
+    const on = e.target.closest ? e.target : document.body;
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.key === ' ' && on.closest('button, a, input, #about, #cardBody'))) return;   // space works the control that has the focus
+    if (on === tl && { Home: 1, End: 1, ArrowUp: 1, ArrowDown: 1 }[e.key]) { e.preventDefault(); stop(); if (e.key === 'Home') go(0); else if (e.key === 'End') go(EVENTS.length - 1); else $(e.key === 'ArrowUp' ? '#btnNext' : '#btnPrev').click(); return; }
     if (e.key === 'ArrowRight') { $('#btnNext').click(); e.preventDefault(); }
     else if (e.key === 'ArrowLeft') { $('#btnPrev').click(); e.preventDefault(); }
     else if (e.key === ' ') { $('#btnPlay').click(); e.preventDefault(); }
     else if (e.key === '0') fitCity(true);
-    else if (e.key === 'Escape') { pinned = false; hideTip(); }
+    else if (e.key === 'Escape') { if (!about.hidden) showAbout(false); else { pinned = false; hideTip(); } }
   });
   let lastW = innerWidth;
   const onResize = () => {
-    resize(); fitTimeline(); updateMore(); pinned = false; hideTip(); setYear(Y, { noFly: true, noHash: true, reveal: true });
+    if (!about.hidden) placeAbout();
+    resize(); fitTimeline(); updateMore(); pinned = false; hideTip(); setYear.era = null; setYear(Y, { noFly: true, noHash: true, reveal: true });
     if (Math.abs(innerWidth - lastW) > 40) { lastW = innerWidth; if (follow && cur >= 0) fitEvent(EVENTS[cur]); else fitCity(true); }   // rotated or re-laid out
   };
   addEventListener('resize', onResize);
@@ -761,19 +819,18 @@ function wire() {
 }
 function buildLegend() {
   $('#legend').innerHTML = [
-    ['<i class="sq" style="background:#b3541e"></i>', 'buildings — growth model'],
-    ['<i class="poly" style="background:#7fb0c8"></i>', CITY.legendWater || 'water'],
-    ['<i style="border-color:#8f8470"></i>', 'main roads'],
-    ['<i style="border-color:#9aa3b0;border-top-style:dashed"></i>', 'railways'],
-    ['<i style="border-color:#b04fd0;border-top-width:3px"></i>', (CITY.legendMetro || 'metro') + ' (dotted = being built)'],
-    ['<i style="border-color:#a02c2c;border-top-style:dashed"></i>', 'walls and city limits']
-  ].map(([i, t]) => `<div>${i}${t}</div>`).join('');
+    ['sq', '#b3541e', 'buildings — growth model'],
+    ['poly', '#7fb0c8', CITY.legendWater || 'water'],
+    ['', '#8f8470', 'main roads'],
+    ['dash', '#3a2c1c', 'railways'],
+    ['thick', '#b04fd0', (CITY.legendMetro || 'metro') + ' (dotted = being built)'],
+    ['dash', '#a02c2c', 'walls and city limits']
+  ].map(([k, c, t]) => `<li><i class="${k}" style="--c:${c}"></i>${esc(t)}</li>`).join('');
 }
 
 /* ---------- boot ---------- */
 if (!window.CITY_ID) document.title = CITY.title;   // city pages carry their own search title
 document.querySelector('#plaque .city').textContent = CITY.name;
-document.querySelector('#plaque .sub').textContent = CITY.sub || 'Chronicle of a City';
 $('#map').setAttribute('aria-label', 'Historical map of ' + CITY.name);
 if (CITY.about) $('#aboutDiagram').textContent = CITY.about;
 if (CITY.waterNote) $('#aboutWater').textContent = CITY.waterNote;
@@ -786,6 +843,7 @@ if (m) {
   const y = +m[1]; let best = -1, d = .0051; EVENTS.forEach((e, i) => { const k = Math.abs(e.y - y); if (k < d - 1e-9) { d = k; best = i; } });
   if (best >= 0) go(best); else { cur = -2; setYear(y, { force: true, reveal: true }); }
 } else { follow = false; go(0); follow = true; }
+if (document.fonts) { const fonts = () => { measureTimeline(); setYear.era = null; setYear(Y, { noFly: true, noHash: true, reveal: true }); updateMore(); }; document.fonts.ready.then(fonts); document.fonts.addEventListener('loadingdone', fonts); }
 requestAnimationFrame(frame);
 window.__atlas = { EVENTS, PLACES, view, go, setYear, get Y() { return Y; }, get dots() { return DOTS.n; }, metroSegs };
 })();

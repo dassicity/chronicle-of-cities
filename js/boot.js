@@ -11,6 +11,6 @@
   }
   const city = window.CITIES.find(c => c.id === window.CITY_ID);
   if (!city) { location.replace(root || 'index.html'); return; }
-  const v = '?v=23';
+  const v = '?v=24';
   document.write(city.files.map(f => `<script src="${root}cities/${city.id}/${f}.js${v}"><\/script>`).join('') + `<script src="${root}js/app.js${v}"><\/script><script src="${root}js/analytics.js${v}"><\/script>`);
 })();

@@ -30,8 +30,8 @@ for (const c of cities) {
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebPage', name: title, description: desc, url, about: { '@type': 'City', name: c.name, alternateName: c.aka || [] }, isPartOf: { '@type': 'WebSite', name: 'Chronicle of Cities', url: SITE + '/' } })}</script>
 <script>window.CITY_ID = ${JSON.stringify(c.id)}; window.ROOT = '../';</script>`;
-  const fallback = `<noscript><div style="position:fixed;inset:0;z-index:99;overflow:auto;padding:24px;background:#100b07;color:#f1e6c8;font:16px/1.6 Georgia,serif">
-<h1>History of ${esc(c.name)}: interactive map and timeline</h1><p>${esc(desc)}</p><p>This atlas needs JavaScript to draw the map. <a href="../" style="color:#d9b45a">All cities</a></p></div></noscript>`;
+  const fallback = `<noscript><div class="nojs">
+<h1>History of ${esc(c.name)}: interactive map and timeline</h1><p>${esc(desc)}</p><p>This atlas needs JavaScript to draw the map. <a href="../">All cities</a></p></div></noscript>`;
   let html = tpl
     .replace(/<title>[^<]*<\/title>/, head)
     .replace(/(href|src)="(css|js|cities)\//g, '$1="../$2/')

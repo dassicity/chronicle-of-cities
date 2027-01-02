@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="night">
 <head>
 <meta charset="utf-8">
+<script>try { if (localStorage.getItem('coc-theme') === 'day') document.documentElement.dataset.theme = 'day'; } catch (e) {}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chronicle of Cities: interactive history maps and timelines of cities</title>
 <meta name="description" content="Watch a city grow, one year at a time. Interactive history atlases of New York, Delhi, Mumbai, Kolkata and Bengaluru: a real map with a timeline of rulers, wars, railways, metro lines and neighbourhoods, from the earliest record to 2026.">
@@ -12,11 +13,15 @@
 <meta property="og:description" content="Interactive history atlases: a real map of a city with a timeline under it.">
 <meta property="og:url" content="https://chronicleofcities.com/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="css/home.css?v=23">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,100..800&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap">
+<link rel="stylesheet" href="css/base.css?v=24">
+<link rel="stylesheet" href="css/home.css?v=24">
 </head>
 <body>
 <div class="page">
-  <header class="mast"><i></i>Chronicle of Cities<span>History atlases you can scrub through</span></header>
+  <header class="mast"><i></i>Chronicle of Cities<span class="tag">History atlases you can scrub through</span><button type="button" class="btn" data-theme-button>Day</button></header>
 
   <main>
     <section class="hero">
@@ -35,7 +40,7 @@
       <div class="browse">
         <div class="listwrap">
           <ul class="results" id="results"></ul>
-          <button class="more" id="more" type="button" hidden></button>
+          <button class="btn more" id="more" type="button" hidden></button>
           <div class="none" id="none" hidden></div>
         </div>
         <div class="preview" id="preview"></div>
@@ -55,17 +60,17 @@
   <footer><p>Map geometry © OpenStreetMap contributors (ODbL). Photos load from Wikipedia and Wikimedia Commons and link to their source. Building marks in the atlases are a growth model, not surveyed buildings.</p><p class="by">Made with <span class="heart" role="img" aria-label="love">♥</span> by <a href="https://twitter.com/dassicity" target="_blank" rel="noopener">Nil</a></p></footer>
 </div>
 
-<script src="cities/index.js?v=23"></script>
+<script src="cities/index.js?v=24"></script>
 <script>
 (() => {
-  const V = '?v=23';
+  const V = '?v=24';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const all = window.CITIES.filter(c => c.stats && c.stats.events).sort((a, b) => a.name.localeCompare(b.name));
   for (const c of all) c.key = norm([c.name, ...(c.aka || []), c.region].join(' '));
   const $ = id => document.getElementById(id);
   const q = $('q'), list = $('results'), count = $('count'), none = $('none'), more = $('more'), preview = $('preview');
-  const narrow = matchMedia('(max-width: 860px)');
+  const narrow = matchMedia('(max-width: 767px)');
   const SHORT = 6;                       // phones show this many until asked for the rest
   let shown = [], current = null, expanded = false;
 
@@ -93,16 +98,14 @@
     list.innerHTML = shown.map(c => `
       <li><a class="row" href="${esc(c.id)}/" data-id="${esc(c.id)}">
         <canvas class="mini" data-city="${esc(c.id)}" aria-hidden="true"></canvas>
-        <span class="rn">${esc(c.name)}${c.aka && c.aka.length ? `<small>formerly ${esc(c.aka[0])}</small>` : ''}</span>
-        <span class="rw">${esc(c.region)}</span>
-        <span class="rs">${esc(c.span)}</span>
-        <span class="re"><b>${c.stats.events}</b> events</span>
+        <span><span class="rn">${esc(c.name)}</span>${c.aka && c.aka.length ? `<small>formerly ${esc(c.aka[0])}</small>` : ''}<small class="place">${esc(c.region)}</small><small class="when">${esc(c.span.replace(/\s*–\s*/, ' to '))}, ${c.stats.events} events</small></span>
+        <span class="rs">${esc(c.span)}<small>${c.stats.events} events</small></span>
         <span class="ra" aria-hidden="true">→</span>
       </a></li>`).join('');
     for (const cv of list.querySelectorAll('canvas')) seen.observe(cv);
     more.hidden = !cut; more.textContent = `Show all ${found.length} cities`;
     none.hidden = found.length > 0;
-    if (!found.length) none.innerHTML = `<b>No atlas for “${esc(text)}” yet.</b>So far the series covers ${all.map(c => `<a href="${esc(c.id)}/" data-id="${esc(c.id)}">${esc(c.name)}</a>`).join(', ')}. <button type="button" id="clear">Clear the search</button>`;
+    if (!found.length) none.innerHTML = `<b>No atlas for “${esc(text)}” yet.</b>So far the series covers ${all.map(c => `<a href="${esc(c.id)}/" data-id="${esc(c.id)}">${esc(c.name)}</a>`).join(', ')}. <button type="button" class="btn" id="clear">Clear the search</button>`;
     count.textContent = text
       ? (found.length ? `${found.length} of ${all.length} ${all.length === 1 ? 'atlas' : 'atlases'} match “${text}”. Press Enter to open ${found[0].name}.` : '')
       : `${all.length} ${all.length === 1 ? 'atlas' : 'atlases'}, A to Z. More cities are being surveyed.`;
@@ -118,8 +121,7 @@
     <a class="city" href="${esc(c.id)}/" data-id="${esc(c.id)}" aria-label="Open the ${esc(c.name)} atlas">
       <div class="sheet"><canvas data-city="${esc(c.id)}"></canvas><span class="no">Atlas No. ${c.no}</span><span class="yr">2026</span></div>
       <div class="plate">
-        <div><div class="name">${esc(c.name)}</div><div class="where">${esc(c.region)}</div></div>
-        <span class="go">Open the atlas</span>
+        <div class="top"><div><div class="name">${esc(c.name)}</div><div class="where">${esc(c.region)}</div></div><span class="btn btn-main">Open the atlas</span></div>
         <p>${esc(c.line)}</p>
         <div class="facts"><span><b>${esc(c.span)}</b></span><span><b>${c.stats.events}</b> events</span><span><b>${c.stats.eras}</b> eras</span><span><b>${c.stats.places}</b> neighbourhoods</span></div>
       </div>
@@ -190,10 +192,13 @@
   }
   const redraw = () => { for (const cv of document.querySelectorAll('.sheet canvas, canvas.mini')) if (cv.getBoundingClientRect().width) paint(cv); };
   let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(redraw, 120); });
-  narrow.addEventListener('change', () => { current = null; render(); });
+  const words = () => { q.placeholder = narrow.matches ? 'City, old name or state' : 'Search by city, old name or state'; };
+  narrow.addEventListener('change', () => { current = null; words(); render(); });
+  words();
   render();
 })();
 </script>
-<script src="js/analytics.js?v=23"></script>
+<script src="js/theme.js?v=24"></script>
+<script src="js/analytics.js?v=24"></script>
 </body>
 </html>

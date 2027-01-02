@@ -1,264 +1,207 @@
+/* The atlas: a map that fills the window, with panels floating on it. Colours, type, buttons and switches are in base.css.
+   Three layouts: wide (768px and up), phone held upright, and short (phone on its side, or a desktop window zoomed in). */
 :root {
-  --gold: #d9b45a;
-  --gold-dim: #8f7333;
-  --wood: #1d140c;
-  --wood2: #2b1e12;
-  --ink: #f1e6c8;
-  --ink-dim: #b9a981;
-  --accent: #c8791e;
-  --serif: "Palatino Linotype", Palatino, "Book Antiqua", "Iowan Old Style", Georgia, serif;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --tlc: 26px;                       /* timeline: controls row */
-  --tls: 90px;                       /* timeline: scrolling strip */
-  --tl: calc(var(--tlc) + var(--tls) + 12px);
-  --edge: 14px;
-  --sab: env(safe-area-inset-bottom, 0px);
+  --m: 12px;                         /* panels to the window's edge */
+  --gap: 14px;                       /* controls to timeline */
+  --tl: 168px;                       /* timeline panel */
+  --tools: 58px;                     /* controls panel */
+  --pad: 20px;                       /* timeline side padding */
+  --story: 324px;
+  --vh: 100vh;
+  --top: calc(var(--m) + env(safe-area-inset-top, 0px));
+  --bottom: calc(var(--m) + env(safe-area-inset-bottom, 0px));
+  --left: calc(var(--m) + env(safe-area-inset-left, 0px));
+  --right: calc(var(--m) + env(safe-area-inset-right, 0px));
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; background: #0d0a07; color: var(--ink); font-family: var(--serif); }
+@supports (height: 100dvh) { :root { --vh: 100dvh; } }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 #map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
 #map.drag { cursor: grabbing; }
 #map.point { cursor: pointer; }
-a { color: var(--gold); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
 
-/* shared panel look: dark wood, gilt double rule */
-#plaque, #card, #timeline, #tools, #legend, #tip, dialog {
-  background: linear-gradient(180deg, rgba(43,30,18,.96), rgba(24,16,9,.96));
-  border: 1px solid var(--gold-dim);
-  box-shadow: 0 0 0 1px #000, inset 0 0 0 2px rgba(0,0,0,.55), inset 0 0 0 3px rgba(217,180,90,.28), 0 8px 28px rgba(0,0,0,.55);
-}
+/* ---------- year ---------- */
+#plaque { position: fixed; top: var(--top); left: var(--left); min-width: 236px; max-width: 320px; padding: 14px 20px 16px; }
+#plaque .city { display: block; font: 400 22px/28px var(--font-reading); color: var(--gold); text-decoration: none; }
+#plaque .city:hover { text-decoration: underline; }
+#year { font: 400 60px/60px var(--font-reading); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+#year small { margin-left: 8px; font-size: 20px; line-height: 0; color: var(--ink-soft); }
+#era { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 600; }
+#era::before { content: ""; flex: none; width: 14px; height: 14px; background: var(--era); border: 1px solid var(--edge); }
+#eraRuler { font-size: 14px; line-height: 20px; color: var(--ink-soft); text-wrap: pretty; }
 
-#plaque { position: fixed; top: 14px; left: 14px; padding: 12px 20px 12px; min-width: 250px; max-width: 330px; text-align: center; }
-#plaque .city { font-size: 22px; letter-spacing: .32em; text-transform: uppercase; color: var(--gold); }
-#plaque .sub { font-size: 11px; letter-spacing: .28em; text-transform: uppercase; color: var(--ink-dim); margin-top: 2px; }
-#year { font-size: 54px; line-height: 1.05; margin-top: 6px; font-variant-numeric: lining-nums tabular-nums; text-shadow: 0 2px 0 #000; }
-#year small { font-size: 16px; letter-spacing: .15em; color: var(--ink-dim); margin-left: 6px; }
-#era { margin-top: 4px; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; display: flex; gap: 8px; align-items: center; justify-content: center; }
-#eraSwatch { width: 12px; height: 12px; transform: rotate(45deg); border: 1px solid #000; box-shadow: 0 0 0 1px var(--gold-dim); flex: none; }
-#eraRuler { font-size: 13px; font-style: italic; color: var(--ink-dim); margin-top: 3px; min-height: 17px; }
-
-#card { position: fixed; top: 14px; right: 14px; width: 348px; max-height: calc(100vh - var(--tl) - 62px); max-height: calc(100dvh - var(--tl) - var(--sab) - 62px); display: flex; transition: transform .25s; }
-#card.closed { transform: translateX(calc(100% - 26px)); }
-#cardToggle { flex: none; width: 24px; border: 0; border-right: 1px solid var(--gold-dim); background: rgba(0,0,0,.25); color: var(--gold); font-size: 18px; cursor: pointer; }
-#card.closed #cardToggle { transform: scaleX(-1); border-right: 0; border-left: 1px solid var(--gold-dim); }
-#cardBody { padding: 14px 16px 14px; overflow-y: auto; flex: 1; scrollbar-color: var(--gold-dim) transparent; scrollbar-width: thin; }
-#cardGroup { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #ff9d7a; min-height: 0; }
+/* ---------- story ---------- */
+#card { position: fixed; top: var(--top); right: var(--right); width: var(--story); display: flex; flex-direction: column;
+  max-height: calc(var(--vh) - var(--top) - var(--bottom) - var(--tl) - var(--gap)); }
+#cardHead { flex: none; padding: 20px 50px 0 22px; }
+#cardGroup { font-size: 14px; line-height: 20px; color: var(--ink-soft); }
 #cardGroup:empty { display: none; }
-#cardDate { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-top: 2px; }
-#cardTitle { font-size: 23px; line-height: 1.15; margin: 4px 0 10px; font-weight: 600; text-wrap: balance; }
+#cardDate { font-weight: 600; color: var(--gold); }
+#cardBody { flex: 1; min-height: 0; padding: 4px 22px 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--edge) transparent; scrollbar-width: thin; animation: unfold .2s ease-out; }
+#cardTitle { margin: 0 0 14px; font: 400 25px/31px var(--font-reading); text-wrap: balance; overflow-wrap: break-word; }
+#cardFig { margin: 0 0 14px; }
 #cardPhotoLink { display: block; }
-#cardPhoto { display: none; width: 100%; max-height: 190px; object-fit: cover; border: 1px solid var(--gold-dim); box-shadow: 0 0 0 1px #000; }
-#cardPhoto.on { display: block; }
-#cardPhotoCredit { font: 10px/1.3 var(--sans); color: var(--ink-dim); margin: 3px 0 0; }
-#cardPhotoCredit:empty { display: none; }
-#cardText { font-size: 15px; line-height: 1.5; margin: 10px 0 10px; }
-#cardKey { list-style: none; margin: 0 0 10px; padding: 8px 10px; background: rgba(0,0,0,.28); border: 1px solid rgba(217,180,90,.25); font: 12px/1.5 var(--sans); }
+#cardPhoto { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: var(--radius-panel); }
+#cardFig figcaption { margin-top: 6px; font-size: 14px; line-height: 19px; color: var(--ink-soft); }
+#cardText { margin: 0 0 14px; font: 400 17px/26px var(--font-reading); }
+#cardKey { list-style: none; display: grid; gap: 4px; margin: 0 0 12px; padding: 12px 0; border-block: 1px solid var(--line); }
 #cardKey:empty { display: none; }
-#cardKey li { display: flex; gap: 8px; align-items: center; }
-#cardKey i { flex: none; width: 22px; height: 0; border-top: 3px solid; display: inline-block; }
-#cardKey i.zone { height: 12px; width: 12px; margin: 0 5px; border: 2px solid; border-radius: 50%; }
-#cardKey i.dot { height: 9px; width: 9px; margin: 0 6px; border: 0; border-radius: 50%; }
-#cardSrcHead { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-dim); border-top: 1px solid rgba(217,180,90,.3); padding-top: 8px; }
-#cardSrc { margin: 4px 0 0; padding: 0; list-style: none; font: 13px/1.55 var(--sans); }
-#cardSrc li::before { content: "↗ "; color: var(--gold-dim); }
+#cardKey li, #legend li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: center; }
+/* symbols take the colours drawn on the map; the thin edge keeps pale and dark ones visible on the panel */
+#cardKey i { display: block; width: 26px; height: 7px; border: 1px solid var(--edge); border-radius: 4px; background: var(--c); }
+#cardKey i.dot { width: 12px; height: 12px; margin: 0 7px; border-radius: 50%; }
+#cardKey i.zone { width: 16px; height: 16px; margin: 0 5px; border: 3px solid var(--c); border-radius: 50%; background: none; box-shadow: 0 0 0 1px var(--edge), inset 0 0 0 1px var(--edge); }
+#cardSrc { list-style: none; margin: 0; padding: 0; }
+#cardSrc a { display: flex; align-items: center; min-height: 36px; padding: 4px 0; overflow-wrap: anywhere; }
+#cardToggle { position: absolute; top: 6px; right: 6px; border-color: transparent; background: var(--panel); }
+#cardToggle:hover { background: var(--panel-hover); }
+#card.closed { width: 58px; height: 58px; }
+#card.closed > :not(#cardToggle) { display: none; }
+#card.closed #cardToggle svg { transform: scaleX(-1); }
+@keyframes unfold { from { opacity: 0; } }
 
-#tools { position: fixed; left: 14px; bottom: calc(var(--tl) + var(--sab) + 22px); padding: 6px 8px; display: flex; gap: 10px; align-items: center; font: 12px var(--sans); color: var(--ink-dim); }
-#tools label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
-button { font-family: var(--serif); }
-#tools button, #btnHome, #tlControls button, dialog button {
-  background: linear-gradient(180deg, #4a3620, #2a1d10); color: var(--ink); border: 1px solid var(--gold-dim);
-  padding: 4px 10px; cursor: pointer; font-size: 13px;
-}
-#btnHome { text-decoration: none; white-space: nowrap; font-family: var(--serif); display: inline-block; line-height: 1.5; }
-#plaque a.city { display: block; text-decoration: none; }
-#plaque a.city:hover { color: #fff; }
-#tools button:hover, #btnHome:hover, #tlControls button:hover { border-color: var(--gold); color: #fff; }
-
-#legend { position: fixed; left: 14px; bottom: calc(var(--tl) + var(--sab) + 64px); padding: 8px 10px; font: 11px/1.7 var(--sans); color: var(--ink-dim); max-width: 220px; }
-#legend div { display: flex; align-items: center; gap: 8px; }
-#legend i { flex: none; display: inline-block; width: 22px; height: 0; border-top: 2px solid; }
-#legend i.sq { width: 8px; height: 8px; border: 0; margin: 0 7px; }
-#legend i.poly { width: 14px; height: 9px; border: 0; margin: 0 4px; border-radius: 2px; }
-
-#timeline { position: fixed; left: 14px; right: 14px; bottom: calc(12px + var(--sab)); height: var(--tl); padding: 6px 10px 6px; user-select: none; }
-#tlControls { display: flex; gap: 6px; align-items: center; height: var(--tlc); }
-#tlControls button { padding: 2px 9px; font-size: 11px; min-width: 30px; }
-#tlCount { font: 12px var(--sans); color: var(--ink-dim); margin-left: 8px; white-space: nowrap; }
-#tlHint { font: 11px var(--sans); color: #7d6f52; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#tlScroll { overflow-x: auto; overflow-y: hidden; height: var(--tls); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--gold-dim) transparent; }
-#tlInner { position: relative; height: calc(var(--tls) - 6px); width: 100%; min-width: 100%; margin: 0; touch-action: pan-x; }
-#tlEras { position: absolute; left: 18px; right: 18px; top: 0; height: 18px; }
-#tlEras div { position: absolute; top: 0; height: 18px; font: 10px/18px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.92); text-shadow: 0 1px 1px #000; overflow: hidden; white-space: nowrap; text-overflow: clip; padding-left: 4px; border-right: 1px solid rgba(0,0,0,.6); cursor: pointer; }
-#tlGroups { position: absolute; left: 18px; right: 18px; top: 20px; height: 5px; }
-#tlGroups div { position: absolute; height: 5px; min-width: 3px; background: #d8452b; box-shadow: 0 0 6px #ff5a36; }
-#tlTrack { position: absolute; left: 18px; right: 18px; top: 40px; height: 3px; background: linear-gradient(90deg, var(--gold-dim), var(--gold)); box-shadow: 0 0 0 1px #000; cursor: pointer; }
-#tlTrack::before { content: ""; position: absolute; inset: -16px 0 -14px; }
-#tlTicks { position: absolute; left: 18px; right: 18px; top: 41px; height: 0; }
-#tlTicks b { position: absolute; width: 7px; height: 7px; margin: -4px 0 0 -4px; transform: rotate(45deg); background: var(--ink-dim); border: 1px solid #000; cursor: pointer; }
-#tlTicks b.major { width: 11px; height: 11px; margin: -6px 0 0 -6px; background: var(--gold); z-index: 1; }
-#tlTicks b.war { background: #e0553a; }
-#tlTicks b.past { opacity: .55; }
-#tlTicks b.on { background: #fff; box-shadow: 0 0 10px 3px #ffd77a; z-index: 3; opacity: 1; }
-#tlTicks b:hover { background: #fff; z-index: 4; opacity: 1; }
-#tlYears { position: absolute; left: 18px; right: 18px; top: 54px; height: 22px; font: 10px var(--sans); color: var(--ink-dim); }
-#tlYears span { position: absolute; transform: translateX(-50%); padding-top: 6px; }
-#tlYears span::before { content: ""; position: absolute; left: 50%; top: 0; height: 5px; border-left: 1px solid var(--gold-dim); }
-#tlHandle { position: absolute; top: 24px; width: 0; height: 34px; margin-left: 18px; border-left: 2px solid #fff; z-index: 5; cursor: ew-resize; filter: drop-shadow(0 0 5px #ffd77a); touch-action: none; }
-#tlHandle::before { content: ""; position: absolute; left: -9px; top: -3px; border: 8px solid transparent; border-top: 10px solid #fff; border-bottom: 0; }
-#tlHandle::after { content: ""; position: absolute; left: -14px; top: -8px; width: 28px; height: 50px; }
-#tlHandleYear { position: absolute; top: 36px; left: 0; transform: translateX(-50%); background: #fff; color: #1d140c; font: 600 11px var(--sans); padding: 1px 6px; border-radius: 2px; white-space: nowrap; }
-
-#tip { position: fixed; display: none; z-index: 20; max-width: min(320px, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; padding: 10px 12px; font: 13px/1.45 var(--sans); pointer-events: none; }
-#tip.pin { pointer-events: auto; }
-#tip h3 { margin: 0 0 2px; font: 600 17px var(--serif); color: var(--gold); }
-#tip .then { font: italic 13px var(--serif); color: var(--ink-dim); margin-bottom: 6px; }
-#tip .names { margin: 6px 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink-dim); }
-#tip .names b { color: var(--ink); font-weight: 600; }
-#tip p { margin: 6px 0; }
-#tip .src { font-size: 12px; }
-#tip .hint { font-size: 11px; color: #7d6f52; margin-top: 6px; }
-
-dialog { color: var(--ink); max-width: min(560px, calc(100vw - 24px)); max-height: 86vh; overflow-y: auto; padding: 20px 24px; font: 14px/1.55 var(--sans); }
-dialog::backdrop { background: rgba(0,0,0,.6); }
-dialog h2 { font: 22px var(--serif); color: var(--gold); margin: 0 0 8px; letter-spacing: .08em; }
-
-/* ---------- hints: things that tell you what you can do ---------- */
-/* "more below" on the event card: fade + bouncing chevron while there is text left to read */
-#cardMore { position: absolute; left: 25px; right: 1px; bottom: 1px; height: 58px; padding: 0 0 6px; border: 0; cursor: pointer;
-  background: linear-gradient(180deg, rgba(24,16,9,0), rgba(24,16,9,.92) 62%); color: var(--gold);
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px;
-  opacity: 0; pointer-events: none; transition: opacity .25s; }
+/* shown while there is more of the story below */
+#cardMore { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-top: 1px solid var(--line);
+  background: var(--panel); color: var(--gold); font-weight: 600; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .12s, background-color .12s; }
+#cardMore::before { content: ""; position: absolute; inset: -10px 0 0; }
 #cardMore.on { opacity: 1; pointer-events: auto; }
-#card.closed #cardMore { display: none; }
-#cardMore span { font: 10px var(--sans); letter-spacing: .22em; text-transform: uppercase; text-shadow: 0 1px 2px #000; }
-#cardMore i { width: 11px; height: 11px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: rotate(45deg); margin-bottom: 4px; animation: bob 1.3s ease-in-out infinite; filter: drop-shadow(0 0 4px rgba(255,215,122,.8)); }
-@keyframes bob { 0%, 100% { transform: translateY(-4px) rotate(45deg); opacity: .55; } 50% { transform: translateY(3px) rotate(45deg); opacity: 1; } }
+#cardMore:hover { background: var(--panel-hover); }
+#cardMore svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; animation: bob 1.3s ease-in-out 3; }
+@keyframes bob { 50% { transform: translateY(4px); } }
 
-/* timeline: arrows at an edge when more of the strip lies that way */
-.tlEdge { position: absolute; bottom: 7px; height: calc(var(--tls) - 2px); width: 30px; padding: 0; border: 0; cursor: pointer; z-index: 6;
-  color: var(--gold); font: 26px/1 var(--serif); opacity: 0; pointer-events: none; transition: opacity .2s; }
-.tlEdge.on { opacity: 1; pointer-events: auto; }
-#tlLeft { left: 1px; background: linear-gradient(90deg, rgba(24,16,9,.95) 35%, rgba(24,16,9,0)); text-align: left; padding-left: 5px; animation: nudgeL 1.4s ease-in-out infinite; }
-#tlRight { right: 1px; background: linear-gradient(270deg, rgba(24,16,9,.95) 35%, rgba(24,16,9,0)); text-align: right; padding-right: 5px; animation: nudgeR 1.4s ease-in-out infinite; }
-@keyframes nudgeL { 50% { padding-left: 1px; } }
-@keyframes nudgeR { 50% { padding-right: 1px; } }
+/* ---------- controls ---------- */
+#tools { position: fixed; left: var(--left); bottom: calc(var(--bottom) + var(--tl) + var(--gap)); height: var(--tools); padding: 6px 10px; display: flex; align-items: center; gap: 14px; }
+#btnAbout { font-size: 18px; }
 
-/* until the first step through time: the Next button and the marker glow */
-#btnNext.nudge { animation: glow 1.6s ease-in-out infinite; border-color: var(--gold); }
-#btnNext.nudge::after { content: " next event"; font: 11px var(--sans); letter-spacing: .04em; }
-#tlHandle.nudge { animation: glowH 1.6s ease-in-out infinite; }
-@keyframes glow { 50% { box-shadow: 0 0 0 2px rgba(255,215,122,.55), 0 0 14px 2px rgba(255,215,122,.7); color: #fff; } }
-@keyframes glowH { 50% { filter: drop-shadow(0 0 11px #ffd77a) drop-shadow(0 0 4px #fff); } }
+/* ---------- first-visit hint ---------- */
+#coach { position: fixed; left: 50%; bottom: calc(var(--bottom) + var(--tl) + var(--gap) + var(--tools) + var(--gap)); transform: translateX(-50%); z-index: 5; width: max-content; max-width: calc(100vw - 32px);
+  padding: 10px 20px; border-radius: 22px; text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+#coach.on { opacity: 1; visibility: visible; }
+#coach b { font-weight: 600; color: var(--gold); }
 
-/* first-visit tip on how to move the map */
-#coach { position: fixed; left: 50%; bottom: calc(var(--tl) + var(--sab) + 68px); transform: translateX(-50%); z-index: 15; max-width: calc(100vw - 24px);
-  padding: 7px 14px; border-radius: 18px; background: rgba(15,10,6,.86); border: 1px solid var(--gold-dim); color: var(--ink);
-  font: 12px/1.4 var(--sans); text-align: center; pointer-events: none; opacity: 0; transition: opacity .5s; }
-#coach.on { opacity: 1; }
-#coach b { color: var(--gold); font-weight: 600; }
+/* ---------- timeline ---------- */
+#timeline { position: fixed; left: var(--left); right: var(--right); bottom: var(--bottom); height: var(--tl); padding: 10px var(--pad) 14px; user-select: none; -webkit-user-select: none; }
+#tlControls { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+#btnPlay .pause, #btnPlay.playing .play { display: none; }
+#btnPlay.playing .pause { display: inline; }
+#tlCount { margin-left: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#tlCount b { font-weight: 600; }
+#tlHint { margin-left: auto; font-size: 14px; line-height: 20px; color: var(--ink-soft); white-space: nowrap; }
+#tlStrip { position: relative; height: 88px; }
+#tlStrip:has(#tlTrack:focus-visible) { outline: 3px solid var(--gold); outline-offset: 4px; }
+/* the strip reaches into the panel's padding: 6px above for the marker, the sides for the first and last year, 8px below for the scrollbar */
+#tlScroll { height: 102px; margin: -6px calc(var(--pad) * -1) 0; padding-top: 6px; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; outline: 0; }
+#tlScroll::-webkit-scrollbar { height: 4px; }
+#tlScroll::-webkit-scrollbar-track { background: transparent; }
+#tlScroll::-webkit-scrollbar-thumb { background: var(--edge); border-radius: var(--radius-round); }
+@supports not selector(::-webkit-scrollbar) { #tlScroll { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; } }
+#tlInner { padding: 0 var(--pad); touch-action: pan-x; }
+#tlTrack { position: relative; height: 88px; cursor: ew-resize; outline: 0; }
+#tlEras { position: absolute; inset: 0 0 auto; height: 26px; }
+#tlEras div { position: absolute; top: 0; height: 26px; background: var(--era); border-right: 1px solid var(--panel); }
+#tlEras span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 14px; line-height: 27px; font-weight: 500; font-variation-settings: "wdth" 88; }
+#tlTicks { position: absolute; inset: 30px 0 auto; height: 32px; pointer-events: none; }
+#tlTicks::before { content: ""; position: absolute; left: 0; right: 0; top: 16px; height: 1px; background: var(--line); }
+#tlTicks b { position: absolute; top: 11px; width: 1px; height: 10px; background: var(--ink-soft); }
+#tlTicks b.major { z-index: 1; top: 10.35px; width: 11.3px; height: 11.3px; margin-left: -5.65px; background: var(--gold); box-shadow: 0 0 0 1px var(--panel); transform: rotate(45deg); }
+/* a cross 10px corner to corner, cut out of whatever it lies on by a 1.5px gap */
+#tlTicks b.war { z-index: 2; top: 7.5px; width: 17px; height: 17px; margin-left: -8.5px; background: var(--panel); transform: rotate(45deg);
+  clip-path: polygon(5.75px 0, 11.25px 0, 11.25px 5.75px, 100% 5.75px, 100% 11.25px, 11.25px 11.25px, 11.25px 100%, 5.75px 100%, 5.75px 11.25px, 0 11.25px, 0 5.75px, 5.75px 5.75px); }
+#tlTicks b.war::before, #tlTicks b.war::after { content: ""; position: absolute; left: 2.25px; top: 7.25px; width: 12.5px; height: 2.5px; border-radius: 2px; background: var(--conflict); }
+#tlTicks b.war::after { transform: rotate(90deg); }
+#tlYears span { position: absolute; top: 66px; transform: translateX(-50%); font-size: 14px; line-height: 20px; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#tlEras span.off, #tlYears span.off { visibility: hidden; }
+#tlHandle { position: absolute; z-index: 3; left: 0; top: -4px; width: 3px; height: 68px; margin-left: -1.5px; background: var(--marker); box-shadow: 0 0 0 1px var(--panel); touch-action: none; }
+#tlHandle::after { content: ""; position: absolute; inset: 0 -20px -26px; }          /* something to hold */
+#tlHandleYear { position: absolute; left: 50%; top: 66px; height: 25px; padding: 1px 9px 0; border-radius: var(--radius-control); background: var(--marker); color: var(--on-marker); font-weight: 600; line-height: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tlEdge { display: none; position: absolute; top: 22px; }
+#tlLeft { left: -12px; } #tlRight { right: -12px; }
+#timeline.stretched .tlEdge { display: inline-flex; visibility: hidden; }
+#timeline.stretched .tlEdge.on { visibility: visible; }
+#timeline.stretched #tlScroll { margin-inline: 36px; }
 
-/* the photo and the collapse tab respond to the pointer */
-#cardPhoto { transition: filter .2s; }
-#cardPhotoLink:hover #cardPhoto { filter: brightness(1.12); }
-#cardToggle:hover { background: rgba(217,180,90,.18); }
-#tlTicks b { transition: transform .12s; }
-#tlTicks b:hover { transform: rotate(45deg) scale(1.5); }
+/* ---------- tooltip ---------- */
+#tip { position: fixed; display: none; z-index: 20; max-width: min(320px, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; padding: 12px 16px; pointer-events: none; }
+#tip.pin { pointer-events: auto; }
+#tip h3 { margin: 0; font: 400 20px/26px var(--font-reading); color: var(--gold); }
+#tip p { margin: 8px 0; }
+#tip .then, #tip .names, #tip .hint { font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+#tip .names { margin: 8px 0; padding: 0; list-style: none; }
+#tip .names b { font-weight: 600; color: var(--ink); }
+#tip .src { margin: 6px 0 0; padding: 0; list-style: none; }
+#tip .src a { display: flex; align-items: center; min-height: 36px; overflow-wrap: anywhere; }
+#tip .hint { margin-top: 6px; }
 
-@media (prefers-reduced-motion: reduce) { #cardMore i, .tlEdge, #btnNext.nudge, #tlHandle.nudge { animation: none; } }
+/* ---------- the ? panel: map key, notes, theme ---------- */
+#about { position: fixed; z-index: 15; left: var(--left); bottom: calc(var(--bottom) + var(--tl) + var(--gap) + var(--tools) + 12px); width: 420px; max-width: calc(100vw - var(--left) - var(--right)); overflow-y: auto; overscroll-behavior: contain;
+  max-height: calc(var(--vh) - var(--top) - var(--bottom) - var(--tl) - var(--gap) - var(--tools) - 12px); padding: 14px 20px 16px; scrollbar-color: var(--edge) transparent; scrollbar-width: thin; outline: 0; }
+#about .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+#about h2 { margin: 0; font: 400 20px/28px var(--font-reading); }
+#about p { margin: 0 0 12px; }
+#about p > b { font-weight: 600; }
+#about .by { margin: 16px 0; }
+#legend { list-style: none; display: grid; gap: 4px; margin: 10px 0 14px; padding: 12px 0; border-block: 1px solid var(--line); }
+#legend i { position: relative; display: block; width: 26px; height: 16px; border: 1px solid var(--edge); border-radius: var(--radius-panel); background: var(--map-paper); }   /* a scrap of the map */
+#legend i::before { content: ""; position: absolute; left: 2px; right: 2px; top: 6px; border-top: 2px solid var(--c); }
+#legend .dash::before { border-top-style: dashed; }
+#legend .thick::before { border-top-width: 3px; }
+#legend .sq::before { left: 9px; right: auto; top: 4px; width: 6px; height: 6px; border: 0; background: var(--c); }
+#legend .poly::before { left: 5px; right: 5px; top: 3px; height: 8px; border: 0; border-radius: 3px; background: var(--c); }
 
-/* ---------- responsive ---------- */
-@media (max-width: 1150px), (max-height: 760px) { #legend { display: none; } }
-@media (max-width: 900px) { #tlHint { display: none; } }
-
-/* touch screens: bigger targets */
-@media (pointer: coarse) {
-  :root { --tlc: 36px; }
-  #tlControls button { min-width: 44px; min-height: 32px; font-size: 13px; }
-  #tools button, #btnHome { min-height: 30px; }
-  #btnHome { line-height: 20px; }
-  #tools input { width: 17px; height: 17px; }
-  #tlHint { display: none; }
-  #tlHandle::after { left: -22px; width: 44px; top: -12px; height: 62px; }
-  #tlTicks b::after { content: ""; position: absolute; inset: -7px; }
-  #cardToggle { min-width: 30px; }
-  #tip .hint { display: none; }
+/* ---------- narrower than the approved desktop view ---------- */
+@media (max-width: 1180px) and (min-width: 768px) { #coach { left: calc((100vw - var(--story)) / 2); max-width: calc(100vw - var(--story) - 48px); } }
+@media (max-width: 1023px) { :root { --story: 300px; } #tlHint { display: none; } }
+@media (min-width: 768px) and (max-width: 950px) {     /* the controls reach under the story, so it stops above them */
+  #card { max-height: calc(var(--vh) - var(--top) - var(--bottom) - var(--tl) - var(--gap) - var(--tools) - var(--gap)); }
 }
 
-/* tablets */
-@media (max-width: 1100px) {
-  #card { width: 300px; }
-  #plaque { min-width: 200px; max-width: 260px; padding: 8px 14px; }
-  #plaque .city { font-size: 17px; }
-  #year { font-size: 42px; }
-  #era { font-size: 12px; }
-  #eraRuler { font-size: 12px; }
-  #cardTitle { font-size: 20px; }
-  #cardText { font-size: 14px; }
-}
-
-/* tablet held upright: keep the card short so the map can use the full width below it */
-@media (min-width: 701px) and (max-width: 1100px) and (orientation: portrait) {
-  #card { max-height: 40vh; max-height: 40dvh; }
-}
-
-/* phones (either way up): slim plaque, tools tucked under it */
-@media (max-width: 700px), (max-height: 520px) {
-  :root { --edge: 6px; }
-  #plaque { left: 6px; top: 6px; padding: 5px 12px; min-width: 0; max-width: calc(100vw - 12px); height: 50px; text-align: left;
-    display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-content: center; align-items: center; }
-  #plaque .sub, #eraRuler { display: none; }
-  #plaque .city { grid-column: 2; font-size: 13px; letter-spacing: .26em; }
-  #year { grid-column: 1; grid-row: 1 / 3; font-size: 32px; margin: 0; }
-  #year small { font-size: 11px; margin-left: 3px; }
-  #era { grid-column: 2; margin: 0; font-size: 10.5px; letter-spacing: .08em; justify-content: flex-start; min-width: 0; }
+/* ---------- phones, either way up, and any very short window ---------- */
+@media (max-width: 767px), (max-height: 499px) {
+  :root { --m: 8px; --gap: 4px; --tl: 164px; --tools: 46px; --pad: 12px; }
+  #plaque { height: 58px; min-width: 0; max-width: none; padding: 6px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-content: center; align-items: center; }
+  #year { grid-row: 1 / 3; font-size: 40px; line-height: 44px; }
+  #year small { margin-left: 4px; font-size: 14px; }
+  #plaque .city { grid-column: 2; font-size: 20px; line-height: 24px; justify-self: start; }
+  #era { grid-column: 2; margin: 0; font-size: 14px; line-height: 20px; min-width: 0; }
+  #era::before { width: 12px; height: 12px; }
   #eraName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #eraSwatch { width: 9px; height: 9px; }
-  #tools { left: 6px; top: 62px; bottom: auto; padding: 4px 7px; gap: 9px; }
-  #tools .lg { display: none; }
-  #timeline { left: 6px; right: 6px; bottom: calc(6px + var(--sab)); padding: 4px 6px; }
-  #tlCount { margin-left: auto; }
-  dialog { padding: 14px 16px; font-size: 13px; }
+  #eraRuler, #tools .lg, #tlHint, #cardPhotoCredit { display: none; }
+  #tools { top: calc(var(--top) + 66px); bottom: auto; justify-content: space-between; gap: 8px; padding: 0 8px; }
+  #tools .btn { padding: 0; border-color: transparent; }
+  #timeline { padding: 8px var(--pad) 12px; }
+  #timeline.stretched .tlEdge { display: none; }          /* the strip is swiped */
+  #timeline.stretched #tlScroll { margin-inline: calc(var(--pad) * -1); }
+  #about { top: calc(var(--top) + 66px + var(--tools) + 8px); bottom: auto; max-height: calc(var(--vh) - var(--top) - 66px - var(--tools) - 8px - var(--bottom)); padding: 12px 16px; }
+  #cardHead { padding: 16px 50px 0 16px; }
+  #cardBody { padding: 4px 16px 20px; }
+  #cardTitle { margin-bottom: 10px; }
+  #coach { left: 50%; top: calc(var(--top) + 66px + var(--tools) + 10px); bottom: auto; max-width: calc(100vw - 32px); padding: 8px 18px; }
 }
 
-/* phone held upright: the event card becomes a bottom sheet */
-@media (max-width: 700px) {
-  #card { left: 6px; right: 6px; top: auto; bottom: calc(var(--tl) + var(--sab) + 12px); width: auto; max-height: 31vh; max-height: 31dvh; flex-direction: column; transition: none; }
-  #card.closed { transform: none; }
-  #cardToggle, #card.closed #cardToggle { width: 100%; height: 22px; min-width: 0; transform: none; border: 0; border-bottom: 1px solid var(--gold-dim); font-size: 0; }
-  #cardToggle::before { content: "▾"; font-size: 13px; }
-  #card.closed #cardToggle::before { content: "▴"; }
-  #cardBody { padding: 8px 12px 10px; }
-  #card.closed #cardBody { overflow: hidden; padding: 5px 12px 7px; }
-  #card.closed #cardBody > :not(#cardDate):not(#cardTitle) { display: none; }
-  #card.closed #cardTitle { font-size: 15px; margin: 1px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #cardDate { font-size: 11.5px; }
-  #cardTitle { font-size: 18px; margin: 2px 0 6px; }
-  #cardPhotoLink { float: right; width: 38%; margin: 2px 0 6px 10px; }
-  #cardPhoto { max-height: 104px; }
-  #cardPhotoCredit { font-size: 9px; }
-  #cardText { font-size: 14px; line-height: 1.45; margin: 4px 0 8px; }
-  #cardKey { clear: both; }
-  #cardSrcHead { clear: both; }
-  #cardMore { left: 1px; height: 46px; }
-  #coach { bottom: auto; top: 104px; }
+/* phone held upright: the story is a sheet above the timeline */
+@media (max-width: 767px) and (min-height: 500px) {
+  #plaque, #tools { right: var(--right); }
+  #card, #card.closed { top: auto; left: var(--left); width: auto; bottom: calc(var(--bottom) + var(--tl) + 4px); max-height: none; height: calc(var(--vh) * .346); }
+  #cardFig { float: right; width: 132px; margin: 4px 0 6px 14px; }
+  #cardPhoto { max-height: 150px; }
+  #cardFig figcaption { line-height: 18px; }
+  #cardKey, #cardSrc { clear: both; }
+  #cardToggle svg { transform: rotate(90deg); }
+  #card.closed { height: auto; }
+  #card.closed > #cardHead { display: block; padding-top: 6px; }
+  #card.closed > #cardBody { display: block; padding: 0 50px 8px 16px; overflow: hidden; }
+  #card.closed #cardGroup, #card.closed #cardBody > :not(#cardTitle) { display: none; }
+  #card.closed #cardTitle { margin: 0; font-size: 20px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #card.closed #cardToggle svg { transform: rotate(-90deg); }
 }
+@media (max-width: 379px) { #tools { gap: 4px; padding: 0 4px; } #btnNext { padding: 0 10px; } #tlCount { margin-left: 2px; } }
 
-/* phone on its side: card stays at the right, timeline gets shorter */
-@media (max-height: 520px) {
-  :root { --tls: 82px; }
-  #tlYears { top: 50px; }
-  #tlHandle { height: 30px; }
-  #tlHandleYear { top: 32px; }
+/* phone on its side, or a desktop window at 200%: the story stays at the right */
+@media (max-height: 499px) {
+  :root { --story: min(300px, 40vw); }
+  #plaque, #tools { width: min(376px, calc(100vw - var(--story) - var(--left) - var(--right) - 8px)); }
+  #tools { gap: 4px; padding: 0 6px; }
+  #about { top: var(--top); left: var(--left); max-height: calc(var(--vh) - var(--top) - var(--bottom)); }
+  #coach { left: calc((100vw - var(--story)) / 2); max-width: calc(100vw - var(--story) - 32px); }
 }
-@media (max-height: 520px) and (min-width: 701px) {
-  #card { top: 6px; right: 6px; width: 290px; max-height: calc(100vh - var(--tl) - 18px); max-height: calc(100dvh - var(--tl) - var(--sab) - 18px); }
-  #cardBody { padding: 8px 12px; }
-  #cardTitle { font-size: 17px; margin: 2px 0 6px; }
-  #cardText { font-size: 13.5px; line-height: 1.4; }
-  #cardPhoto { max-height: 90px; }
-}
-
-/* credit in the About box */
-#about .by { text-align: center; margin: 18px 0 14px; font-size: 16px; }
-#about .by a { font-style: italic; }
-.heart { color: #d8452b; }
+@media (max-height: 499px) and (max-width: 800px) { #coach { display: none; } }     /* no free map to show it on */
